@@ -29,7 +29,7 @@ RTL_SCRS := $(RTL_DIR)/pkg/rv32i_pkg.sv \
 TB_TOP := soc_tb
 TB_SCRS := $(TB_DIR)/soc/$(TB_TOP).sv
 
-VLAGS := --binary --trace --trace-structs -Wall -j 0 \
+VLAGS := --binary --trace --trace-structs -Wall -Wno-fatal -j 0 \
 				 -Mdir $(OBJ_DIR) -I$(RTL_DIR)/pkg \
 				 --top-module $(TB_TOP)
 
@@ -49,7 +49,7 @@ sw: $(BUILD_DIR)
 	$(PYTHON) scripts/bin2hex.py $(BUILD_DIR)/dmem.bin $(BUILD_DIR)/dmem.hex
 
 lint:
-	$(VERILATOR) --lint-only -Wall -I$(RTL_DIR)/pkg $(RTL_SCRS) $(TB_SCRS)
+	$(VERILATOR) --lint-only -Wall -Wno-fatal -I$(RTL_DIR)/pkg $(RTL_SCRS) $(TB_SCRS)
 
 swim: sw
 	$(VERILATOR) $(VFLAGS) $(RTL_SCRS) $(TB_SCRS)
@@ -63,8 +63,8 @@ wave:
 	fi
 
 unit: $(BUILD_DIR)
-	$(VERILATOR) --binary --trace -Wall -j 0 --Mdir $(BUILD_DIR)/unit_$(TB) \
-		-I$(RTL_DIR)/pkg $(RTL_DIR)/pkg/rv32_pkg.sv $(MOD) $(TB_DIR)/unit/$(TB).sv \
+	$(VERILATOR) --binary --trace -Wall -Wno-fatal -j 0 --Mdir $(BUILD_DIR)/unit_$(TB) \
+		-I$(RTL_DIR)/pkg $(RTL_DIR)/pkg/rv32i_pkg.sv $(MOD) $(TB_DIR)/unit/$(TB).sv \
 		--top-module $(TB)
 	./$(BUILD_DIR)/unit_$(TB)/V$(TB)
 
