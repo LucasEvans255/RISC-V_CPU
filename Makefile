@@ -1,0 +1,73 @@
+RISCV_PREFIX ?= riscv64-unknown-elf-
+CC := $(RISCV_PREFIX)gcc
+OBJCOPY := $(RISCV_PREFIX)objcopy
+OBJDUMP := $(RISCV_PREFIX)objdump
+
+VERILATOR := verilator
+GTKWAVE := gtkwave
+PYTHON := python3
+
+BUILD_DIR := build
+OBJ_DIR := $(BUILD_DIR)/obj
+SW_DIR := sw
+RTL_DIR := rtl
+TB_DIR := tb
+
+PROG ?= $(SW_DIR)/c/hello.c
+CRT0 := $(SW_DIR)/common/crt0.s
+LD_SCRIPT := $(SW_DIR)/common/link.ld
+
+CFLAGS := -march=rv32i -mabi=ilp32 -O1 -g \
+	-nodtlib -ffreestanding -Wall -Wextra \
+	-T $(LD_SCRIPT)
+
+RTL_SCRS := $(RTL_DIR)/pkg/rv32i_pkg.sv \
+						$(wildcard $(RTL_DIR)/core/*.sv) \
+						$(wildcard $(RTL_DIR)/mem/*.sv) \
+						$(wildcard $(RTL_DIR)/soc/*.sv)
+
+TB_TOP := soc_tb
+TB_SCRS := $(TB_DIR)/soc/$(TB_TOP).sv
+
+VLAGS := --binary --trace --trace-structs -Wall -j 0 \
+				 -Mdir $(OBJ_DIR) -I$(RTL_DIR)/pkg \
+				 --top-module $(TB_TOP)
+
+.PHONY all sw lint sim wave clean
+
+all: sim
+
+$(BUILD_DIR):
+	mkdir -p $(BUILD_DIR)
+
+sw: $(BUILD_DIR)
+	$(CC) $(CFLAGS) $(CRT0) $(PROG) -o $(BUILD_DIR)/prog.elf
+	$(OBJDUMP) -d -M numeric,no-aliases $(BUILD_DIR)/prog.elf > $(BUILD_DIR)/prog.dump
+	$(OBJCOPY) -O binary -j .text $(BUILD_DIR)/prog.elf $(BUILD_DIR)/imem.bin
+	$(OBJCOPY) -O binary -j .rodata -j .data $(BUILD_DIR)/prog.elf $(BUILD_DIR)/dmem.bin
+	$(PYTHON) scripts/bin2hex.py $(BUILD_DIR)/imem.bin $(BUILD_DIR)/imem.hex
+	$(PYTHON) scripts/bin2hex.py $(BUILD_DIR)/dmem.bin $(BUILD_DIR)/dmem.hex
+
+lint:
+	$(VERILATOR) --lint-only -Wall -I$(RTL_DIR)/pkg $(RTL_SCRS) $(TB_SCRS)
+
+swim: sw
+	$(VERILATOR) $(VFLAGS) $(RTL_SCRS) $(TB_SCRS)
+	./$(OBJ_DIR)/V$(TB_TOP)
+
+wave:
+	@if [ -f $(TB_DIR)/waves/default.gtkw ]; then \
+		$(GTKWAVE) $(BUILD_DIR)/wave.vcd $(TB_DIR)/waves/default.gtkw & \
+	else \
+		$(GTKWAVE) $(BUILD_DIR)/wave.vcd & \
+	fi
+
+unit: $(BUILD_DIR)
+	$(VERILATOR) --binary --trace -Wall -j 0 --Mdir $(BUILD_DIR)/unit_$(TB) \
+		-I$(RTL_DIR)/pkg $(RTL_DIR)/pkg/rv32_pkg.sv $(MOD) $(TB_DIR)/unit/$(TB).sv \
+		--top-module $(TB)
+	./$(BUILD_DIR)/unit_$(TB)/V$(TB)
+
+clean:
+	rm -rf $(BUILD_DIR)
+
