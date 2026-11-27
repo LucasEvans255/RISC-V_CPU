@@ -24,5 +24,5 @@ SECTIONS {
     _bss_end = .;
   } > DMEM
 
-  _stack_top = ORIGIN(DMEM) + LENGTH(DMEM)
+  _stack_top = ORIGIN(DMEM) + LENGTH(DMEM);
 }

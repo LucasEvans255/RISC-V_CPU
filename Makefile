@@ -18,7 +18,7 @@ CRT0 := $(SW_DIR)/common/crt0.s
 LD_SCRIPT := $(SW_DIR)/common/link.ld
 
 CFLAGS := -march=rv32i -mabi=ilp32 -O1 -g \
-	-nodtlib -ffreestanding -Wall -Wextra \
+	-nostdlib -ffreestanding -Wall -Wextra \
 	-T $(LD_SCRIPT)
 
 RTL_SCRS := $(RTL_DIR)/pkg/rv32i_pkg.sv \
@@ -33,7 +33,7 @@ VLAGS := --binary --trace --trace-structs -Wall -j 0 \
 				 -Mdir $(OBJ_DIR) -I$(RTL_DIR)/pkg \
 				 --top-module $(TB_TOP)
 
-.PHONY all sw lint sim wave clean
+.PHONY: all sw lint sim wave clean
 
 all: sim
 

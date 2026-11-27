@@ -1,0 +1,111 @@
+package rv32i_pkg;
+  localparam int XLEN = 32;
+  localparam logic [31:0] NOP_INSTR = 32'h0000_0013;
+
+  localparam logic [31:0] ADDR_DMEM_BASE = 32'h0000_8000;
+  // IO ADDR
+  localparam logic [31:0] ADDR_UART_TX = 32'h1000_0000;
+  // Main exit value addr
+  localparam logic [31:0] ADDR_SIM_EXIT = 32'h2000_0000;
+  localparam logic [31:0] ADDR_MCYCLE = 32'h3000_0000;
+
+  typedef enum logic [6:0] {
+    OP_REG = 7'b0110011,
+    OP_IMM = 7'b0010011,
+    OP_LOAD = 7'b0000011,
+    OP_STORE = 7'b0100011,
+    OP_BRANCH = 7'b1100011,
+    OP_JAL = 7'b1101111,
+    OP_JALR = 7'b1100111,
+    OP_LUI = 7'b0110111,
+    OP_AUIPC = 7'b0010111,
+    OP_SYSTEM = 7'b1110011
+  } opcode_e;
+
+  typedef enum logic [2:0] {
+    BR_EQ = 3'b000,
+    BR_NE = 3'b001,
+    BR_LT = 3'b100,
+    BR_GE = 3'b101,
+    BR_LTU = 3'b110,
+    BR_GEU = 3'b111
+  } branch_funt3_e;
+
+  typedef enum logic [2:0] {
+    MEM_BYTE = 3'b000,
+    MEM_HLFWRD = 3'b001,
+    MEM_WORD = 3'b010,
+    MEM_UBYTE = 3'b100,
+    MEM_UHLFWORD = 3'b101
+  } mem_funct3_e;
+
+  typedef enum logic [2:0] {
+    F3_ALU_ADD = 3'b000,
+    F3_ALU_XOR = 3'b100,
+    F3_ALU_OR = 3'b110,
+    F3_ALU_AND = 3'b111,
+    F3_ALU_SLL = 3'b001,
+    F3_ALU_SR = 3'b101,
+    F3_ALU_SLT = 3'b010,
+    F3_ALU_SLTU = 3'b011
+  } alu_funct3_e;
+
+  typedef enum logic [3:0] {
+    ALU_ADD = 3'b0000,
+    ALU_SUB = 3'b0001,
+    ALU_XOR = 3'b0010,
+    ALU_OR = 3'b0011,
+    ALU_AND = 3'b0100,
+    ALU_SLL = 3'b0101,
+    ALU_SRL = 3'b0110,
+    ALU_SRA = 3'b0111,
+    ALU_SLT = 3'b1000,
+    ALU_SLTU = 3'b1001
+  } alu_op_e;
+
+  typedef enum logic [2:0] {
+    IMM_TYPE_I = 3'b000,
+    IMM_TYPE_S = 3'b001,
+    IMM_TYPE_B = 3'b010,
+    IMM_TYPE_U = 3'b011,
+    IMM_TYPE_J = 3'b100
+  } imm_type_e;
+
+  typedef enum logic [1:0] {
+    ALU_SRC_A_RS1 = 2'd0,
+    ALU_SRC_A_PC = 2'd1,
+    ALU_SRC_ZERO = 2'd2
+  } alu_src_a_e;
+
+  typedef enum logic [1:0] {
+    ALU_SRC_B_RS2 = 2'd0,
+    ALU_SRC_B_IMM = 2'd1
+  } alu_src_b_e;
+
+  typedef enum logic [1:0] {
+    WB_ALU = 2'd0,
+    WB_MEM = 2'd1,
+    WB_PC4 = 2'd2
+  } wb_sel_e;
+
+  typedef struct packed {
+    alu_op_e alu_op;
+    alu_src_a_e alu_src_a;
+    alu_src_b_e alu_src_b;
+    wb_sel_e wb_sel;
+    mem_funct3_e mem_type;
+    imm_type_e imm_type;
+    logic reg_write;
+    logic mem_read;
+    logic mem_write;
+    logic branch;
+    logic jump;
+    logic jalr;
+    logic halt;
+  } ctrl_t;
+
+endpackage;
+
+
+
+
