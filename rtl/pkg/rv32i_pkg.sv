@@ -35,8 +35,8 @@ package rv32i_pkg;
     MEM_BYTE = 3'b000,
     MEM_HLFWRD = 3'b001,
     MEM_WORD = 3'b010,
-    MEM_UBYTE = 3'b100,
-    MEM_UHLFWORD = 3'b101
+    MEM_UBYTE = 3'b100, 
+    MEM_UHLFWRD = 3'b101
   } mem_funct3_e;
 
   typedef enum logic [2:0] {
