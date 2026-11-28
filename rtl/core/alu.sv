@@ -18,6 +18,7 @@ module alu import rv32i_pkg::*; (
         ALU_SRA: result = $unsigned($signed(a) >>> b[4:0]);
         ALU_SLT: result = ($signed(a) < $signed(b)) ? 32'd1 : 32'd0;
         ALU_SLTU: result = (a < b) ? 32'd1 : 32'd0;
+        ALU_PASS: result = b;
         default: result = 32'd0;
       endcase
     zero = (result == 0);
