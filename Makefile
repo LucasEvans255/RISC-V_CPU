@@ -29,11 +29,11 @@ RTL_SCRS := $(RTL_DIR)/pkg/rv32i_pkg.sv \
 TB_TOP := soc_tb
 TB_SCRS := $(TB_DIR)/soc/$(TB_TOP).sv
 
-VLAGS := --binary --trace --trace-structs -Wall -Wno-fatal -j 0 \
+VFLAGS := --binary --trace --trace-structs -Wall -Wno-fatal -j 0 \
 				 -Mdir $(OBJ_DIR) -I$(RTL_DIR)/pkg \
 				 --top-module $(TB_TOP)
 
-.PHONY: all sw lint sim wave clean
+.PHONY: all sw lint sim wave clean sim-sw
 
 all: sim
 
@@ -51,9 +51,13 @@ sw: $(BUILD_DIR)
 lint:
 	$(VERILATOR) --lint-only -Wall -Wno-fatal -I$(RTL_DIR)/pkg $(RTL_SCRS) $(TB_SCRS)
 
-swim: sw
+sim:
+	mkdir -p $(BUILD_DIR)
 	$(VERILATOR) $(VFLAGS) $(RTL_SCRS) $(TB_SCRS)
 	./$(OBJ_DIR)/V$(TB_TOP)
+
+sim-sw:
+	sw sim
 
 wave:
 	@if [ -f $(TB_DIR)/waves/default.gtkw ]; then \
