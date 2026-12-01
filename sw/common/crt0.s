@@ -14,9 +14,10 @@ clear_bss:
   j clear_bss
 
 run_main:
-  call run_main
-  li t0, 0x20000000
+  call main
+  li t0, 0x80000004
   sw a0, 0(t0)
+  ecall
 
 halt:
   j halt

@@ -105,8 +105,39 @@ package rv32i_pkg;
     logic halt;
   } ctrl_t;
 
+  typedef struct packed {
+    logic [31:0] pc;
+    logic [31:0] pc_plus_4;
+    logic [31:0] instr;
+  } if_id_latch;
+
+  typedef struct packed {
+    logic [6:0] opcode;
+    logic [4:0] rd;
+    logic [2:0] funct3;
+    logic [4:0] rs1;
+    logic [4:0] rs2;
+    logic [31:0] imm;
+    logic [31:0] wb_data;
+    logic [31:0] pc;
+    logic [31:0] pc_plus_4;
+    ctrl_t ctrl_sig;
+  } id_ex_latch;
+
+  typedef struct packed {
+    logic [31:0] alu_result;
+    logic [31:0] rs2_data;
+    logic [31:0] pc_plus_4;
+    logic [4:0] rd;
+    ctrl_t ctrl_sig;
+  } ex_mem_latch;
+
+  typedef struct packed {
+    logic [31:0] pc_plus_4;
+    logic [31:0] alu_result;
+    logic [31:0] lsu_rdata;
+    logic [4:0] rd;
+    ctrl_t ctrl_sig;
+  } mem_wb_latch;
+
 endpackage;
-
-
-
-

@@ -33,7 +33,12 @@ VFLAGS := --binary --trace --trace-structs -Wall -Wno-fatal -j 0 \
 				 -Mdir $(OBJ_DIR) -I$(RTL_DIR)/pkg \
 				 --top-module $(TB_TOP)
 
-.PHONY: all sw lint sim wave clean sim-sw
+FW_TOP     := fw_tb
+FW_TB_SCRS := $(TB_DIR)/soc/$(FW_TOP).sv
+FW_OBJ_DIR := $(BUILD_DIR)/fw_obj
+MAX_CYCLES ?= 10000
+
+.PHONY: all sw lint sim wave clean sim-sw run
 
 all: sim
 
@@ -44,7 +49,7 @@ sw: $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(CRT0) $(PROG) -o $(BUILD_DIR)/prog.elf
 	$(OBJDUMP) -d -M numeric,no-aliases $(BUILD_DIR)/prog.elf > $(BUILD_DIR)/prog.dump
 	$(OBJCOPY) -O binary -j .text $(BUILD_DIR)/prog.elf $(BUILD_DIR)/imem.bin
-	$(OBJCOPY) -O binary -j .rodata -j .data $(BUILD_DIR)/prog.elf $(BUILD_DIR)/dmem.bin
+	$(OBJCOPY) -O binary -j .rodata* -j .data* $(BUILD_DIR)/prog.elf $(BUILD_DIR)/dmem.bin
 	$(PYTHON) scripts/bin2hex.py $(BUILD_DIR)/imem.bin $(BUILD_DIR)/imem.hex
 	$(PYTHON) scripts/bin2hex.py $(BUILD_DIR)/dmem.bin $(BUILD_DIR)/dmem.hex
 
@@ -71,6 +76,12 @@ unit: $(BUILD_DIR)
 		-I$(RTL_DIR)/pkg $(RTL_DIR)/pkg/rv32i_pkg.sv $(MOD) $(TB_DIR)/unit/$(TB).sv \
 		--top-module $(TB)
 	./$(BUILD_DIR)/unit_$(TB)/V$(TB)
+
+run: sw
+	$(VERILATOR) --binary --trace --trace-structs -Wall -Wno-fatal -j 0 \
+		-Mdir $(FW_OBJ_DIR) -I$(RTL_DIR)/pkg \
+		--top-module $(FW_TOP) $(RTL_SCRS) $(FW_TB_SCRS)
+	./$(FW_OBJ_DIR)/V$(FW_TOP) +MAX_CYCLES=$(MAX_CYCLES)
 
 clean:
 	rm -rf $(BUILD_DIR)
