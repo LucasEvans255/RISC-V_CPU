@@ -29,7 +29,7 @@ package rv32i_pkg;
     BR_GE = 3'b101,
     BR_LTU = 3'b110,
     BR_GEU = 3'b111
-  } branch_funt3_e;
+  } branch_funct3_e;
 
   typedef enum logic [2:0] {
     MEM_BYTE = 3'b000,
@@ -60,7 +60,7 @@ package rv32i_pkg;
     ALU_SRL = 4'b0110,
     ALU_SRA = 4'b0111,
     ALU_SLT = 4'b1000,
-    ALU_SLTU = 4'b1001
+    ALU_SLTU = 4'b1001,
     ALU_PASS = 4'b1010
   } alu_op_e;
 
@@ -75,7 +75,7 @@ package rv32i_pkg;
   typedef enum logic [1:0] {
     ALU_SRC_A_RS1 = 2'd0,
     ALU_SRC_A_PC = 2'd1,
-    ALU_SRC_ZERO = 2'd2
+    ALU_SRC_A_ZERO = 2'd2
   } alu_src_a_e;
 
   typedef enum logic [1:0] {
