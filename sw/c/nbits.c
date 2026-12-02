@@ -34,7 +34,7 @@ void atoi_uint8(uint8_t x, char* c) {
 
 int main() {
   char c[3];
-  uint8_t n = nbits(1ULL << 63);
+  uint8_t n = nbits(200);
   atoi_uint8(n, c);
   puts_mmio(c);
   return 0;

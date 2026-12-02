@@ -12,7 +12,13 @@ module lsu import rv32i_pkg::*; (
   logic [15:0] selected_hlfwrd;
   /* When writing a size less than a byte,
   * the memory will use the byte mask to determine what bytes to write */
-  always_comb begin : store
+  always_comb begin
+    mem_wdata       = 32'd0;
+    mem_byte_mask   = 4'b0000;
+    load_data       = 32'd0;
+    selected_byte   = 8'd0;
+    selected_hlfwrd = 16'd0;
+
     if (mem_write) begin
       unique case (funct3)
         MEM_BYTE: begin
@@ -31,11 +37,7 @@ module lsu import rv32i_pkg::*; (
           mem_byte_mask = 4'b0000;
       endcase
     end
-  end 
-
-  always_comb begin : load
-    if (!mem_write) begin
-      mem_byte_mask = 4'b0000;
+    else begin
       unique case (addr[1:0])
         2'b00: begin
           selected_byte = mem_rdata[7:0];
@@ -47,7 +49,7 @@ module lsu import rv32i_pkg::*; (
           selected_byte = mem_rdata[23:16];
         end
         2'b11: begin 
-          selected_byte = mem_rdata[32:24];
+          selected_byte = mem_rdata[31:24];
         end
       endcase
       

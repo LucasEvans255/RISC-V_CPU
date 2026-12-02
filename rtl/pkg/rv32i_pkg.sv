@@ -118,7 +118,8 @@ package rv32i_pkg;
     logic [4:0] rs1;
     logic [4:0] rs2;
     logic [31:0] imm;
-    logic [31:0] wb_data;
+    logic [31:0] rs1_data;
+    logic [31:0] rs2_data;
     logic [31:0] pc;
     logic [31:0] pc_plus_4;
     ctrl_t ctrl_sig;
@@ -139,5 +140,11 @@ package rv32i_pkg;
     logic [4:0] rd;
     ctrl_t ctrl_sig;
   } mem_wb_latch;
+
+  typedef enum logic [1:0] {
+    ALU_FORWARD_MUX_ID_EX = 2'b00,
+    ALU_FORWARD_MUX_MEM_WB = 2'b10,
+    ALU_FORWARD_MUX_EX_MEM  = 2'b01
+  } alu_forward_mux_e;
 
 endpackage;

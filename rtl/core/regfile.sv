@@ -28,9 +28,9 @@ module regfile (
       rs1_data = 32'd0;
     end
     // Forwardinging so a write-before-read will returns the new value
-    /* else if (reg_write && (rd_addr == rs1_addr)) begin
+    else if (reg_write && (rd_addr == rs1_addr)) begin
       rs1_data = rd_data;
-    end */
+    end
     else begin
       rs1_data = regs[rs1_addr];
     end
@@ -38,9 +38,9 @@ module regfile (
     if (rs2_addr == 5'd0) begin
       rs2_data = 32'd0;
     end
-    /* else if (reg_write && (rd_addr == rs2_addr)) begin
+    else if (reg_write && (rd_addr == rs2_addr)) begin
       rs2_data = rd_data;
-    end */
+    end
     else begin
       rs2_data = regs[rs2_addr];
     end
