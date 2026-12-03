@@ -1,5 +1,5 @@
 module dmem import rv32i_pkg::*; #(
-  parameter int DEPTH = 1024,
+  parameter int DEPTH = 16384,
   parameter string MEM_FILE = ""
 ) (
   input logic clk,

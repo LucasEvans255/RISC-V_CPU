@@ -86,7 +86,8 @@ package rv32i_pkg;
   typedef enum logic [1:0] {
     WB_ALU = 2'd0,
     WB_MEM = 2'd1,
-    WB_PC4 = 2'd2
+    WB_PC4 = 2'd2,
+    WB_CSR = 2'd3
   } wb_sel_e;
 
   typedef struct packed {
@@ -103,6 +104,11 @@ package rv32i_pkg;
     logic jump;
     logic jalr;
     logic halt;
+    logic csr_we;
+    csr_op_e csr_op;
+    logic csr_imm;
+    logic is_ecall;
+    logic is_mret;
   } ctrl_t;
 
   typedef struct packed {
@@ -146,5 +152,24 @@ package rv32i_pkg;
     ALU_FORWARD_MUX_MEM_WB = 2'b10,
     ALU_FORWARD_MUX_EX_MEM  = 2'b01
   } alu_forward_mux_e;
+
+  typedef enum logic [11:0] {
+    CSR_MSTATUS = 12'h300, // global state e.g. priviledge
+    CSR_MISA = 12'h301,
+    CSR_MIE = 12'h304, // interrupt enable
+    CSR_MTVEC = 12'h305, // trap vector base
+    CSR_MSCRATCH = 12'h340, // scratch space register
+    CSR_MEPC = 12'h341, // address of instr that caused trap
+    CSR_MCAUSE = 12'h342, // why a trap occured
+    CSR_MTVAL = 12'h343, // hold exception-specific info
+    CSR_MIP = 12'h344 // machine interrupt pending
+  } csr_addr_e;
+
+  typedef enum logic [1:0] {
+    CSR_NOP = 2'b00,
+    CSR_WRITE = 2'b01, // CSRRW / CSRRWI
+    CSR_SET = 2'b10, // CSRRS / CSRRSI
+    CSR_CLEAR = 2'b11 // CSRRC / CSRRCI
+  } csr_op_e;
 
 endpackage;
