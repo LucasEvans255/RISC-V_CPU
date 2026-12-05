@@ -172,4 +172,13 @@ package rv32i_pkg;
     CSR_CLEAR = 2'b11 // CSRRC / CSRRCI
   } csr_op_e;
 
+  typedef enum logic [2:0] {
+    CSRRW = 3'b001,
+    CSRRS = 3'b010,
+    CSRRC = 3'b011,
+    CSRRWI = 3'b101,
+    CSRRWSI = 3'b110,
+    CSRRCI = 3'b111
+  } csr_funct3_e;
+
 endpackage;

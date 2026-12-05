@@ -1,0 +1,80 @@
+module clint_timer import rv32i_pkg::*; (
+  input logic clk,
+  input logic rst_n,
+
+  input logic [15:0] addr_offset,
+  input logic [31:0] wdata,
+  input logic [3:0] we,
+  input logic re,
+  output logic [31:0] rdata,
+
+  output logic timer_irq
+);
+
+  logic [63:0] mtime;
+  logic [63:0] mtimecmp;
+
+  localparam logic [15:0] MTIMECMP_LO = 16'h4000;
+  localparam logic [15:0] MTIMECMP_HI = 16'h4004;
+  localparam logic [15:0] MTIME_LO = 16'hBFF8;
+  localparam logic [15:0] MTIME_HI = 16'hBFFC;
+
+  assign timer_irq = (mtime >= mtimecmp);
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      mtime <= 64'd0;
+      mtimecmp <= 64'hFFFF_FFFF_FFFF_FFFF;
+    end 
+    else begin
+      if (!(|we && (addr_offset == MTIME_LO || addr_offset == MTIME_HI))) begin
+        mtime <= mtime + 64'd1;
+      end
+
+      if (|we) begin
+        unique case (addr_offset)
+          MTIMECMP_LO: begin
+            if (we[0]) mtimecmp[7:0] <= wdata[7:0];
+            if (we[1]) mtimecmp[15:8] <= wdata[15:8];
+            if (we[2]) mtimecmp[23:16] <= wdata[23:16];
+            if (we[3]) mtimecmp[31:24] <= wdata[31:24];
+          end
+          MTIMECMP_HI:
+          begin
+            if (we[0]) mtimecmp[39:32] <= wdata[7:0];
+            if (we[1]) mtimecmp[47:40] <= wdata[15:8];
+            if (we[2]) mtimecmp[55:48] <= wdata[23:16];
+            if (we[3]) mtimecmp[63:56] <= wdata[31:24];
+          end
+          MTIME_LO: begin
+            if (we[0]) mtime[7:0] <= wdata[7:0];
+            if (we[1]) mtime[15:8] <= wdata[15:8];
+            if (we[2]) mtime[23:16] <= wdata[23:16];
+            if (we[3]) mtime[31:24] <= wdata[31:24];
+          end
+          MTIME_HI:
+          begin
+            if (we[0]) mtime[39:32] <= wdata[7:0];
+            if (we[1]) mtime[47:40] <= wdata[15:8];
+            if (we[2]) mtime[55:48] <= wdata[23:16];
+            if (we[3]) mtime[63:56] <= wdata[31:24];
+          end
+        endcase
+      end
+    end
+  end
+
+  always_comb begin
+    rdata = 32'd0;
+    if (re) begin
+      unique case (addr_offset)
+        MTIMECMP_LO: rdata = mtimecmp[31:0];
+        MTIMECMP_HI: rdata = mtimecmp[63:32];
+        MTIME_LO: rdata = mtime[31:0];
+        MTIME_HI: rdata = mtime[63:32];
+        default: rdata = 32'd0;
+      endcase
+    end
+  end
+
+endmodule
