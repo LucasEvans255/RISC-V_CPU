@@ -10,7 +10,8 @@ module cpu import rv32i_pkg::*; (
   output logic [3:0] dmem_we,
   output logic dmem_re,
   input logic [XLEN-1:0] dmem_rdata,
-
+ 
+  input logic timer_irq,
   output logic halt
 );
   // Latches
@@ -65,6 +66,7 @@ module cpu import rv32i_pkg::*; (
   logic [4:0] rs1;
   logic [4:0] rs2;
   logic [6:0] funct7;
+  logic [11:0] funct12;
   logic [31:0] imm;
   ctrl_t ctrl_sig;
 
@@ -80,6 +82,18 @@ module cpu import rv32i_pkg::*; (
   logic [31:0] fwd_rs1;
   logic [31:0] fwd_rs2;
   logic [31:0] ex_mem_fwd_data;
+
+  logic id_ex_valid;
+  logic branch_or_jump_ex;
+  logic trap_taken_ex;
+  logic mret_taken_ex;
+  logic [31:0] trap_cause_ex;
+  logic [31:0] csr_wdata_ex;
+  logic [31:0] csr_rdata_ex;
+  logic irq_pending;
+  logic [31:0] mtvec_out;
+  logic [31:0] mepc_out;
+  ctrl_t ex_ctrl_gated;
 
   // MEM / WB
   logic [31:0] lsu_rdata;
@@ -106,7 +120,9 @@ module cpu import rv32i_pkg::*; (
   
   always_comb begin
     take_branch = id_ex.ctrl_sig.branch && branch_taken;
-    if (id_ex.ctrl_sig.jalr) pc_next = {alu_result[31:1], 1'b0};
+    if (trap_taken_ex) pc_next = mtvec_out;
+    else if (mret_taken_ex) pc_next = mepc_out;
+    else if (id_ex.ctrl_sig.jalr) pc_next = {alu_result[31:1], 1'b0};
     else if (take_branch || id_ex.ctrl_sig.jump) pc_next = alu_result;
     else pc_next = pc_plus_4;
   end
@@ -118,11 +134,14 @@ module cpu import rv32i_pkg::*; (
   assign rs1 = if_id.instr[19:15];
   assign rs2 = if_id.instr[24:20];
   assign funct7 = if_id.instr[31:25];
+  assign funct12 = if_id.instr[31:20];
 
   decoder decoder_i(
     .opcode (opcode),
     .funct3 (funct3),
     .funct7 (funct7),
+    .funct12 (funct12),
+    .rs1 (rs1),
     .ctrl_sig (ctrl_sig)
   );
 
@@ -166,21 +185,27 @@ module cpu import rv32i_pkg::*; (
   end
 
   // Execute stage
-  assign ex_mem_fwd_data = (ex_mem.ctrl_sig.wb_sel == WB_PC4) ? ex_mem.pc_plus_4 : ex_mem.alu_result;
+  always_comb begin
+    unique case (ex_mem.ctrl_sig.wb_sel)
+      WB_PC4: ex_mem_fwd_data = ex_mem.pc_plus_4;
+      WB_CSR: ex_mem_fwd_data = ex_mem.csr_rdata;
+      default: ex_mem_fwd_data = ex_mem.alu_result;
+    endcase
+  end
 
   always_comb begin
     case (forward_a)
       ALU_FORWARD_MUX_ID_EX: fwd_rs1 = id_ex.rs1_data;
       ALU_FORWARD_MUX_MEM_WB: fwd_rs1 = wb_data;
       ALU_FORWARD_MUX_EX_MEM: fwd_rs1 = ex_mem_fwd_data;
-      default: fwd_rs1 = id_ex.rs1;
+      default: fwd_rs1 = id_ex.rs1_data;
     endcase
 
     case (forward_b)
       ALU_FORWARD_MUX_ID_EX: fwd_rs2 = id_ex.rs2_data;
       ALU_FORWARD_MUX_MEM_WB: fwd_rs2 = wb_data;
       ALU_FORWARD_MUX_EX_MEM: fwd_rs2 = ex_mem_fwd_data;
-      default: fwd_rs2 = id_ex.rs2;
+      default: fwd_rs2 = id_ex.rs2_data;
     endcase
   end
 
@@ -198,11 +223,34 @@ module cpu import rv32i_pkg::*; (
       default: alu_in_b = 32'd0;
     endcase
   end
+ 
+  assign id_ex_valid = (id_ex.opcode != 7'd0);
+  assign branch_or_jump_ex = take_branch || id_ex.ctrl_sig.jump || id_ex.ctrl_sig.jalr;
+  assign trap_taken_ex = !halt && (id_ex.ctrl_sig.is_ecall || irq_pending && id_ex_valid && !branch_or_jump_ex && !id_ex.ctrl_sig.is_mret);
+  assign mret_taken_ex = !halt && id_ex.ctrl_sig.is_mret && !id_ex.ctrl_sig.is_ecall;
+  assign ex_pc_redirect = branch_or_jump_ex || trap_taken_ex || mret_taken_ex;
+  assign csr_wdata_ex = id_ex.ctrl_sig.csr_imm ? {27'd0, id_ex.rs1} : fwd_rs1;
+  assign trap_cause_ex = id_ex.ctrl_sig.is_ecall ? 32'h0000_000B : 32'h8000_0007;
 
-  always_comb begin
-    ex_pc_redirect = take_branch || id_ex.ctrl_sig.jump || id_ex.ctrl_sig.jalr;
-  end
-  
+  csr_file csr_file_i (
+    .clk (clk),
+    .rst_n (rst_n),
+    .csr_addr (id_ex.imm[11:0]),
+    .csr_wdata (csr_wdata_ex),
+    .csr_op (id_ex.ctrl_sig.csr_op),
+    .csr_we (id_ex.ctrl_sig.csr_we && !trap_taken_ex && !halt),
+    .csr_rdata (csr_rdata_ex),
+    .timer_irq (timer_irq),
+    .ext_irq (1'b0),
+    .trap_taken (trap_taken_ex),
+    .trap_pc (id_ex.pc),
+    .trap_cause (trap_cause_ex),
+    .mret_taken (mret_taken_ex),
+    .irq_pending (irq_pending),
+    .mtvec_out (mtvec_out),
+    .mepc_out (mepc_out)
+  );
+ 
   alu alu_i (
     .a (alu_in_a),
     .b (alu_in_b),
@@ -218,6 +266,17 @@ module cpu import rv32i_pkg::*; (
     .branch_taken (branch_taken)
   );
 
+  always_comb begin
+    ex_ctrl_gated = id_ex.ctrl_sig;
+    if (trap_taken_ex) begin
+      ex_ctrl_gated.reg_write = 1'b0;
+      ex_ctrl_gated.mem_read = 1'b0;
+      ex_ctrl_gated.mem_write = 1'b0;
+      ex_ctrl_gated.csr_we = 1'b0;
+      ex_ctrl_gated.halt = 1'b0;
+    end
+  end
+
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) ex_mem <= '0;
     else if (!halt) begin
@@ -226,7 +285,8 @@ module cpu import rv32i_pkg::*; (
         rs2_data: fwd_rs2,
         pc_plus_4: id_ex.pc_plus_4,
         rd: id_ex.rd,
-        ctrl_sig: id_ex.ctrl_sig
+        csr_rdata: csr_rdata_ex,
+        ctrl_sig: ex_ctrl_gated
       };
     end
   end
@@ -254,17 +314,19 @@ module cpu import rv32i_pkg::*; (
         alu_result: ex_mem.alu_result,
         lsu_rdata: lsu_rdata,
         rd: ex_mem.rd,
+        csr_rdata: ex_mem.csr_rdata,
         ctrl_sig: ex_mem.ctrl_sig
       };
     end
   end
-  
+ 
   // WB stage
   always_comb begin
     case (mem_wb.ctrl_sig.wb_sel)
       WB_ALU: wb_data = mem_wb.alu_result;
       WB_MEM: wb_data = mem_wb.lsu_rdata;
       WB_PC4: wb_data = mem_wb.pc_plus_4;
+      WB_CSR: wb_data = mem_wb.csr_rdata;
       default: wb_data = 32'd0;
     endcase
   end

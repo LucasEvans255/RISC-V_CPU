@@ -2,6 +2,8 @@ module decoder import rv32i_pkg::*; (
   input logic [6:0] opcode,
   input logic [2:0] funct3,
   input logic [6:0] funct7,
+  input logic [11:0] funct12,
+  input logic [4:0] rs1,
   output ctrl_t ctrl_sig
 );
 
@@ -18,8 +20,20 @@ module decoder import rv32i_pkg::*; (
   logic jump;
   logic jalr;
   logic halt;
-  
+  logic is_ecall;
+  logic is_mret;
+  logic csr_we;
+  logic csr_imm;
+  csr_op_e csr_op;
+ 
   always_comb begin : alu_op_decode
+    alu_op = ALU_ADD;
+    is_ecall = 1'b0;
+    halt = 1'b0;
+    is_mret = 1'b0;
+    csr_we = 1'b0;
+    csr_imm = 1'b0;
+    csr_op = CSR_NOP;
     case (opcode)
       OP_REG: begin
         unique case (funct3)
@@ -47,8 +61,34 @@ module decoder import rv32i_pkg::*; (
           default: alu_op = ALU_PASS;
         endcase
       end
+      OP_SYSTEM: begin
+        csr_op = csr_op_e'(funct3[1:0]);
+        if (funct3 == 3'b000) begin
+          unique case (funct12)
+            12'h000: begin
+              is_ecall = 1'b1;
+              halt = 1'b0;
+              is_mret = 1'b0;
+            end
+            12'h001: begin
+              is_ecall = 1'b0;
+              halt = 1'b1;
+              is_mret = 1'b0;
+            end
+            12'h302: begin
+              is_ecall = 1'b0;
+              halt = 1'b0;
+              is_mret = 1'b1;
+            end
+            default: ;
+          endcase
+        end else begin
+          csr_imm = funct3[2];
+          csr_we = ((funct3[1:0] == 2'b01) || (rs1 != 5'd0));
+        end
+      end
       OP_STORE, OP_LOAD, OP_BRANCH, OP_JAL, OP_JALR, OP_AUIPC: alu_op = ALU_ADD;
-      OP_SYSTEM, OP_LUI: alu_op = ALU_PASS;
+      OP_LUI: alu_op = ALU_PASS;
     endcase
   end
   
@@ -73,6 +113,7 @@ module decoder import rv32i_pkg::*; (
       OP_REG, OP_IMM, OP_LUI, OP_AUIPC: wb_sel = WB_ALU;
       OP_LOAD: wb_sel = WB_MEM;
       OP_JAL, OP_JALR: wb_sel = WB_PC4;
+      OP_SYSTEM: wb_sel = WB_CSR;
       default: wb_sel = WB_ALU;
     endcase
   end
@@ -93,19 +134,19 @@ module decoder import rv32i_pkg::*; (
   end
 
   always_comb begin : decode_ctrl_sigs
-    reg_write = (opcode == OP_REG) || 
+    reg_write = (opcode == OP_REG) ||
       (opcode == OP_IMM) ||
       (opcode == OP_LOAD) ||
       (opcode == OP_JAL) ||
       (opcode == OP_JALR) ||
       (opcode == OP_LUI) ||
-      (opcode == OP_AUIPC);
+      (opcode == OP_AUIPC) ||
+      ((opcode == OP_SYSTEM) && (funct3 != 3'b000));
     mem_read = (opcode == OP_LOAD);
     mem_write = (opcode == OP_STORE);
     branch = (opcode == OP_BRANCH);
     jump = (opcode == OP_JAL);
     jalr = (opcode == OP_JALR);
-    halt = (opcode == OP_SYSTEM);
   end
 
   always_comb begin : set_ctrl_sigs
@@ -122,6 +163,11 @@ module decoder import rv32i_pkg::*; (
     ctrl_sig.jump = jump;
     ctrl_sig.jalr = jalr;
     ctrl_sig.halt = halt;
+    ctrl_sig.is_ecall = is_ecall;
+    ctrl_sig.is_mret = is_mret;
+    ctrl_sig.csr_we = csr_we;
+    ctrl_sig.csr_imm = csr_imm;
+    ctrl_sig.csr_op = csr_op;
   end
 endmodule
 

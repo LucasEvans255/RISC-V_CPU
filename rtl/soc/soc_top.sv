@@ -1,6 +1,6 @@
 module soc_top import rv32i_pkg::*; #(
-  parameter int IMEM_DEPTH = 1024,
-  parameter int DMEM_DEPTH = 1024,
+  parameter int IMEM_DEPTH = 16384,
+  parameter int DMEM_DEPTH = 16384,
   parameter string IMEM_FILE = "",
   parameter string DMEM_FILE = ""
 ) (
@@ -24,7 +24,13 @@ module soc_top import rv32i_pkg::*; #(
   logic is_mmio;
   logic [3:0] ram_we;
   logic ram_re;
-  
+
+  logic clint_sel;
+  logic [31:0] clint_rdata;
+  logic timer_irq;
+
+  assign clint_sel = (dmem_addr[31:16] == 16'h0200);
+ 
   // h8000_0000 for mmio
   assign is_mmio = dmem_addr[31:28] == 4'h8;
   assign ram_we = is_mmio ? 4'b0000 : dmem_we;
@@ -43,7 +49,8 @@ module soc_top import rv32i_pkg::*; #(
     .dmem_wdata (dmem_wdata),
     .dmem_we (dmem_we),
     .dmem_re (dmem_re),
-    .dmem_rdata (dmem_rdata),
+    .dmem_rdata (clint_sel ? clint_rdata : dmem_rdata),
+    .timer_irq (timer_irq),
     .halt (halt)
   );
 
@@ -62,9 +69,20 @@ module soc_top import rv32i_pkg::*; #(
     .clk (clk),
     .addr (dmem_addr),
     .wdata (dmem_wdata),
-    .we (ram_we),
-    .re (ram_re),
+    .we (clint_sel ? 4'b0000 : ram_we),
+    .re (!clint_sel && ram_re),
     .rdata (dmem_rdata)
+  );
+
+  clint_timer clint_timer_i (
+    .clk (clk),
+    .rst_n (rst_n),
+    .addr_offset (dmem_addr[15:0]),
+    .wdata (dmem_wdata),
+    .we (clint_sel ? dmem_we : 4'b0000),
+    .re (clint_sel && dmem_re),
+    .rdata (clint_rdata),
+    .timer_irq (timer_irq)
   );
 
 endmodule

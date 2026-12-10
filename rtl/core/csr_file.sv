@@ -36,7 +36,7 @@ module csr_file import rv32i_pkg::*; (
   localparam int MIP_MEIP_BIT = 11;
 
   always_comb begin
-    mip = 31'd0;
+    mip = 32'd0;
     mip[MIP_MTIP_BIT] = timer_irq;
     mip[MIP_MEIP_BIT] = ext_irq;
   end
@@ -79,7 +79,7 @@ module csr_file import rv32i_pkg::*; (
       mepc <= 32'd0;
       mcause <= 32'd0;
       mtval <= 32'd0;
-    end 
+    end
     else if (trap_taken) begin
       mepc <= {trap_pc[31:2], 2'b00};
       mcause <= trap_cause;
