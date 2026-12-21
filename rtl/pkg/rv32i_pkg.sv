@@ -50,6 +50,17 @@ package rv32i_pkg;
     F3_ALU_SLTU = 3'b011
   } alu_funct3_e;
 
+  typedef enum logic [2:0] {
+    F3_ALU_M_MUL = 3'b000,
+    F3_ALU_M_MULH = 3'b001,
+    F3_ALU_M_MULHSU = 3'b010,
+    F3_ALU_M_MULHU = 3'b011,
+    F3_ALU_M_DIV = 3'b100,
+    F3_ALU_M_DIVU = 3'b101,
+    F3_ALU_M_REM = 3'b110,
+    F3_ALU_M_REMU = 3'b111
+  } alu_m_funct3_e;
+
   typedef enum logic [3:0] {
     ALU_ADD = 4'b0000,
     ALU_SUB = 4'b0001,
@@ -137,6 +148,7 @@ package rv32i_pkg;
     logic csr_imm;
     logic is_ecall;
     logic is_mret;
+    logic is_mtype;
   } ctrl_t;
 
   typedef struct packed {

@@ -24,6 +24,7 @@ module decoder import rv32i_pkg::*; (
   logic is_mret;
   logic csr_we;
   logic csr_imm;
+  logic is_mtype;
   csr_op_e csr_op;
  
   always_comb begin : alu_op_decode
@@ -34,6 +35,7 @@ module decoder import rv32i_pkg::*; (
     csr_we = 1'b0;
     csr_imm = 1'b0;
     csr_op = CSR_NOP;
+    is_mtype = (funct7 == 7'b0000001);
     case (opcode)
       OP_REG: begin
         unique case (funct3)
@@ -168,6 +170,7 @@ module decoder import rv32i_pkg::*; (
     ctrl_sig.csr_we = csr_we;
     ctrl_sig.csr_imm = csr_imm;
     ctrl_sig.csr_op = csr_op;
+    ctrl_sig.is_mtype = is_mtype;
   end
 endmodule
 

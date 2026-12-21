@@ -5,7 +5,7 @@ module alu import rv32i_pkg::*; (
   output logic [31:0] result,
   output logic zero
 );
-  
+
   always_comb begin
     unique case (alu_op)
         ALU_ADD: result = a + b;

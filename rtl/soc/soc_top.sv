@@ -1,8 +1,10 @@
 module soc_top import rv32i_pkg::*; #(
-  parameter int IMEM_DEPTH = 16384,
+  /* parameter int IMEM_DEPTH = 16384,
   parameter int DMEM_DEPTH = 16384,
   parameter string IMEM_FILE = "",
-  parameter string DMEM_FILE = ""
+  parameter string DMEM_FILE = "" */
+  parameter int MEM_DEPTH = 32768,
+  parameter string MEM_FILE = ""
 ) (
   input logic clk,
   input logic rst_n,
@@ -56,7 +58,7 @@ module soc_top import rv32i_pkg::*; #(
     .halt (halt)
   );
 
-  imem #(
+  /* imem #(
     .DEPTH (IMEM_DEPTH),
     .MEM_FILE (IMEM_FILE)
   ) imem_i (
@@ -74,6 +76,20 @@ module soc_top import rv32i_pkg::*; #(
     .we (clint_sel ? 4'b0000 : ram_we),
     .re (!clint_sel && ram_re),
     .rdata (dmem_rdata)
+  ); */
+
+  umem #(
+    .DEPTH (MEM_DEPTH),
+    .INIT_FILE (MEM_FILE)
+  ) umem_i (
+    .clk (clk),
+    .i_addr (imem_addr),
+    .i_rdata (imem_rdata),
+    .d_addr (dmem_addr),
+    .d_wdata (dmem_wdata),
+    .d_we (dmem_we),
+    .d_re (dmem_re),
+    .d_rdata (dmem_rdata)
   );
 
   clint_timer clint_timer_i (

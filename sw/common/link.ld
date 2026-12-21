@@ -1,33 +1,39 @@
 ENTRY(_start)
 
 MEMORY {
-  IMEM (rx) : ORIGIN = 0x00000000, LENGTH = 64K
-  DMEM (rwx) : ORIGIN = 0x00010000, LENGTH = 64K
+  RAM (rwx) : ORIGIN = 0x00000000, LENGTH = 128K
 }
 
 SECTIONS {
-  /* Grabs .sections .text.init first and places it under _start as _start lives at 0x0
-    * Then grabs remaining .text and .text.<func> sections from .o files and places them under text.init
-    * */
   .text : {
     *(.text.init)
     *(.text*)
-  } > IMEM
- 
-  .rodata : { *(.rodata*) } > DMEM
-  .data  : {
+  } > RAM
+
+  .rodata : {
+    *(.rodata*)
+    *(.srodata*)
+  } > RAM
+
+  .data : {
+    . = ALIGN(4);
     _data_start = .;
     *(.data*)
+    *(.sdata*)
+    . = ALIGN(4);
     _data_end = .;
-  } > DMEM
- 
-  /* Use current counter to create bss segment */
+  } > RAM
+
   .bss : {
+    . = ALIGN(4);
     _bss_start = .;
     *(.bss*)
+    *(.sbss*)
+    *(COMMON)
+    . = ALIGN(4);
     _bss_end = .;
-  } > DMEM
+  } > RAM
 
-  _stack_top = ORIGIN(DMEM) + LENGTH(DMEM);
+  _stack_top = ORIGIN(RAM) + LENGTH(RAM);
   __freertos_irq_stack_top = _stack_top;
 }

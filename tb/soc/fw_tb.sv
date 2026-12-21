@@ -1,9 +1,7 @@
 module fw_tb import rv32i_pkg::*; ();
 
-    localparam int    IMEM_DEPTH = 16384;
-    localparam int    DMEM_DEPTH = 16384;
-    localparam string IMEM_HEX   = "build/imem.hex";
-    localparam string DMEM_HEX   = "build/dmem.hex";
+    localparam int MEM_DEPTH = 32768;
+    localparam string MEM_HEX = "build/prog.hex";
 
     logic            clk;
     logic            rst_n;
@@ -18,10 +16,8 @@ module fw_tb import rv32i_pkg::*; ();
     logic [31:0] tohost_val;
 
     soc_top #(
-        .IMEM_DEPTH (IMEM_DEPTH),
-        .DMEM_DEPTH (DMEM_DEPTH),
-        .IMEM_FILE  (IMEM_HEX),
-        .DMEM_FILE  (DMEM_HEX)
+      .MEM_DEPTH (MEM_DEPTH),
+      .MEM_FILE (MEM_HEX)
     ) dut (
         .clk        (clk),
         .rst_n      (rst_n),
