@@ -67,7 +67,7 @@ sw: $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(CRT0) $(PROG) -o $(BUILD_DIR)/prog.elf
 	$(OBJDUMP) -d -M numeric,no-aliases $(BUILD_DIR)/prog.elf > $(BUILD_DIR)/prog.dump
 	$(OBJCOPY) -O binary -j .text $(BUILD_DIR)/prog.elf $(BUILD_DIR)/imem.bin
-	$(OBJCOPY) -O binary -j .rodata* -j .data* $(BUILD_DIR)/prog.elf $(BUILD_DIR)/dmem.bin
+	$(OBJCOPY) -O binary -j .rodata* -j .srodata* -j .data* -j .sdata* $(BUILD_DIR)/prog.elf $(BUILD_DIR)/dmem.bin
 	$(PYTHON) scripts/bin2hex.py $(BUILD_DIR)/imem.bin $(BUILD_DIR)/imem.hex
 	$(PYTHON) scripts/bin2hex.py $(BUILD_DIR)/dmem.bin $(BUILD_DIR)/dmem.hex
 
