@@ -1,2 +1,3 @@
 build/
 sw/freertos/Free-RTOS-Kernel
+sw/freerots/Free-RTOS-Kernel/*
