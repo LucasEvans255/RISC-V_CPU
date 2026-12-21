@@ -8,23 +8,28 @@ module clint_timer import rv32i_pkg::*; (
   input logic re,
   output logic [31:0] rdata,
 
-  output logic timer_irq
+  output logic timer_irq,
+  output logic sw_irq
 );
 
   logic [63:0] mtime;
   logic [63:0] mtimecmp;
+  logic msip;
 
   localparam logic [15:0] MTIMECMP_LO = 16'h4000;
   localparam logic [15:0] MTIMECMP_HI = 16'h4004;
   localparam logic [15:0] MTIME_LO = 16'hBFF8;
   localparam logic [15:0] MTIME_HI = 16'hBFFC;
+  localparam logic [15:0] MSIP = 16'h0000;
 
   assign timer_irq = (mtime >= mtimecmp);
+  assign sw_irq = msip;
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       mtime <= 64'd0;
       mtimecmp <= 64'hFFFF_FFFF_FFFF_FFFF;
+      msip <= 1'b0;
     end 
     else begin
       if (!(|we && (addr_offset == MTIME_LO || addr_offset == MTIME_HI))) begin
@@ -59,6 +64,7 @@ module clint_timer import rv32i_pkg::*; (
             if (we[2]) mtime[55:48] <= wdata[23:16];
             if (we[3]) mtime[63:56] <= wdata[31:24];
           end
+          MSIP: msip <= wdata[0];
         endcase
       end
     end
@@ -72,6 +78,7 @@ module clint_timer import rv32i_pkg::*; (
         MTIMECMP_HI: rdata = mtimecmp[63:32];
         MTIME_LO: rdata = mtime[31:0];
         MTIME_HI: rdata = mtime[63:32];
+        MSIP: rdata = {31'd0, msip};
         default: rdata = 32'd0;
       endcase
     end

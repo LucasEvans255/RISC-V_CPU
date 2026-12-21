@@ -13,10 +13,14 @@ SECTIONS {
     *(.text.init)
     *(.text*)
   } > IMEM
-  
+ 
   .rodata : { *(.rodata*) } > DMEM
-  .data  : { *(.data*) } > DMEM
-  
+  .data  : {
+    _data_start = .;
+    *(.data*)
+    _data_end = .;
+  } > DMEM
+ 
   /* Use current counter to create bss segment */
   .bss : {
     _bss_start = .;
@@ -25,4 +29,5 @@ SECTIONS {
   } > DMEM
 
   _stack_top = ORIGIN(DMEM) + LENGTH(DMEM);
+  __freertos_irq_stack_top = _stack_top;
 }

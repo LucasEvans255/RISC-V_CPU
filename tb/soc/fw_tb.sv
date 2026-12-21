@@ -1,7 +1,7 @@
 module fw_tb import rv32i_pkg::*; ();
 
-    localparam int    IMEM_DEPTH = 1024;
-    localparam int    DMEM_DEPTH = 1024;
+    localparam int    IMEM_DEPTH = 16384;
+    localparam int    DMEM_DEPTH = 16384;
     localparam string IMEM_HEX   = "build/imem.hex";
     localparam string DMEM_HEX   = "build/dmem.hex";
 
@@ -81,6 +81,7 @@ module fw_tb import rv32i_pkg::*; ();
         if (tohost_written) begin
             if (tohost_val == 32'd0) begin
                 $display("EXIT STATUS: PASS (tohost = 0)");
+                $finish;
             end else begin
                 $display("EXIT STATUS: FAIL (tohost = %0d / 0x%08h)", tohost_val, tohost_val);
                 $fatal(1);

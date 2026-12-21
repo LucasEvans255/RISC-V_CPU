@@ -12,6 +12,7 @@ module cpu import rv32i_pkg::*; (
   input logic [XLEN-1:0] dmem_rdata,
  
   input logic timer_irq,
+  input logic sw_irq,
   output logic halt
 );
   // Latches
@@ -111,7 +112,7 @@ module cpu import rv32i_pkg::*; (
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n || flush_if_id) begin
-      if_id <= '{pc: 32'd0, pc_plus_4: 32'd0, instr: NOP_INSTR};
+      if_id <= '{pc: 32'd0, pc_plus_4: 32'd0, instr: 32'd0};
     end
     else if (!stall_if_id && !halt) begin
       if_id <= '{pc: pc, pc_plus_4: pc_plus_4, instr: instr};
@@ -230,7 +231,7 @@ module cpu import rv32i_pkg::*; (
   assign mret_taken_ex = !halt && id_ex.ctrl_sig.is_mret && !id_ex.ctrl_sig.is_ecall;
   assign ex_pc_redirect = branch_or_jump_ex || trap_taken_ex || mret_taken_ex;
   assign csr_wdata_ex = id_ex.ctrl_sig.csr_imm ? {27'd0, id_ex.rs1} : fwd_rs1;
-  assign trap_cause_ex = id_ex.ctrl_sig.is_ecall ? 32'h0000_000B : 32'h8000_0007;
+  assign trap_cause_ex = id_ex.ctrl_sig.is_ecall ? 32'h0000_000B : (timer_irq ? 32'h8000_0007 : 32'h8000_0003);
 
   csr_file csr_file_i (
     .clk (clk),
@@ -241,6 +242,7 @@ module cpu import rv32i_pkg::*; (
     .csr_we (id_ex.ctrl_sig.csr_we && !trap_taken_ex && !halt),
     .csr_rdata (csr_rdata_ex),
     .timer_irq (timer_irq),
+    .sw_irq (sw_irq),
     .ext_irq (1'b0),
     .trap_taken (trap_taken_ex),
     .trap_pc (id_ex.pc),

@@ -9,6 +9,7 @@ module csr_file import rv32i_pkg::*; (
   output logic [31:0] csr_rdata,
 
   input logic timer_irq,
+  input logic sw_irq,
   input logic ext_irq,
 
   input logic trap_taken,
@@ -34,11 +35,13 @@ module csr_file import rv32i_pkg::*; (
   localparam int MSTATUS_MPIE_BIT = 7;
   localparam int MIP_MTIP_BIT = 7;
   localparam int MIP_MEIP_BIT = 11;
+  localparam int MIP_MSIP_BIT = 3;
 
   always_comb begin
     mip = 32'd0;
     mip[MIP_MTIP_BIT] = timer_irq;
     mip[MIP_MEIP_BIT] = ext_irq;
+    mip[MIP_MSIP_BIT] = sw_irq;
   end
 
   assign irq_pending = mstatus[MSTATUS_MIE_BIT] && |(mie & mip);
@@ -98,7 +101,7 @@ module csr_file import rv32i_pkg::*; (
           mstatus[MSTATUS_MPIE_BIT] <= csr_next_val[MSTATUS_MPIE_BIT];
           mstatus[12:11] <= 2'b11;
         end
-      CSR_MIE: mie <= csr_next_val & 32'h0000_0880;
+      CSR_MIE: mie <= csr_next_val & 32'h0000_0888;
       CSR_MTVEC: mtvec <= {csr_next_val[31:2], 2'b00};
       CSR_MSCRATCH: mscratch <= csr_next_val;
       CSR_MEPC: mepc <= {csr_next_val[31:2], 2'b00};
