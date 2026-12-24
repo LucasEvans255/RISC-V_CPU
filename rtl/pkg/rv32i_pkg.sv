@@ -169,6 +169,20 @@ package rv32i_pkg;
     PRIV_M = 2'b11
   } priv_e;
 
+  typedef enum logic [1:0] {
+    MMU_IDLE = 2'b00,
+    MMU_L1 = 2'b01,
+    MMU_L2 = 2'b10
+  } mmu_state_e;
+
+  typedef struct packed {
+    logic valid;
+    logic is_superpage;
+    logic [19:0] vpn;
+    logic [21:0] ppn;
+    logic [7:0] flags; // D A G U X W R V
+  } tlb_entry_t;
+
   typedef struct packed {
     alu_op_e alu_op;
     alu_src_a_e alu_src_a;
