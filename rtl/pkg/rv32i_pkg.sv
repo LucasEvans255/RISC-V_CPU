@@ -19,7 +19,9 @@ package rv32i_pkg;
     OP_JALR = 7'b1100111,
     OP_LUI = 7'b0110111,
     OP_AUIPC = 7'b0010111,
-    OP_SYSTEM = 7'b1110011
+    OP_SYSTEM = 7'b1110011,
+    OP_AMO = 7'b0101111,
+    OP_MISC_MEM = 7'b0001111
   } opcode_e;
 
   typedef enum logic [2:0] {
@@ -35,7 +37,7 @@ package rv32i_pkg;
     MEM_BYTE = 3'b000,
     MEM_HLFWRD = 3'b001,
     MEM_WORD = 3'b010,
-    MEM_UBYTE = 3'b100, 
+    MEM_UBYTE = 3'b100,
     MEM_UHLFWRD = 3'b101
   } mem_funct3_e;
 
@@ -102,7 +104,7 @@ package rv32i_pkg;
   } wb_sel_e;
 
   typedef enum logic [11:0] {
-    CSR_MSTATUS = 12'h300, // global state e.g. priviledge
+    CSR_MSTATUS = 12'h300, // global state e.g. privilege
     CSR_MISA = 12'h301,
     CSR_MIE = 12'h304, // interrupt enable
     CSR_MTVEC = 12'h305, // trap vector base
@@ -110,7 +112,18 @@ package rv32i_pkg;
     CSR_MEPC = 12'h341, // address of instr that caused trap
     CSR_MCAUSE = 12'h342, // why a trap occured
     CSR_MTVAL = 12'h343, // hold exception-specific info
-    CSR_MIP = 12'h344 // machine interrupt pending
+    CSR_MIP = 12'h344, // machine interrupt pending
+    CSR_MEDELEG = 12'h302, // Machine Exception DELEGation bitmask
+    CSR_MIDELEG = 12'h303, // Machine Interrupt DELEGation bitmask
+    CSR_SSTATUS = 12'h100, // supervisor view of mstatus
+    CSR_SIE = 12'h104, // supervisor view of mie masked by mdegleg
+    CSR_STVEC = 12'h105, // supervisor trap vector base addr
+    CSR_SSCRATCH = 12'h140, // s-mode trap handler scratch register
+    CSR_SEPC = 12'h141, // supervisor exception PC
+    CSR_SCAUSE = 12'h142,
+    CSR_STVAL = 12'h143,
+    CSR_SIP = 12'h144, // supervisor view of mip masked by mideleg
+    CSR_SATP = 12'h180
   } csr_addr_e;
 
   typedef enum logic [1:0] {
@@ -129,12 +142,40 @@ package rv32i_pkg;
     CSRRCI = 3'b111
   } csr_funct3_e;
 
+  typedef enum logic [4:0] {
+    AMO_LR = 5'b00010,
+    AMO_SC = 5'b00011,
+    AMO_SWAP = 5'b00001,
+    AMO_ADD = 5'b00000,
+    AMO_XOR = 5'b00100,
+    AMO_AND = 5'b01100,
+    AMO_OR = 5'b01000,
+    AMO_MIN = 5'b10000,
+    AMO_MAX = 5'b10100,
+    AMO_MINU = 5'b11000,
+    AMO_MAXU = 5'b11100
+  } amo_funct5_e;
+
+  typedef enum logic { AMO_IDLE, AMO_WRITE } amo_state_e;
+
+  typedef enum logic [2:0] {
+    MISC_MEM_FENCE = 3'b000,
+    MISC_MEM_FENCE_I = 3'b001
+  } misc_mem_funct3_e;
+
+  typedef enum logic [1:0] {
+    PRIV_U = 2'b00,
+    PRIV_S = 2'b01,
+    PRIV_M = 2'b11
+  } priv_e;
+
   typedef struct packed {
     alu_op_e alu_op;
     alu_src_a_e alu_src_a;
     alu_src_b_e alu_src_b;
     wb_sel_e wb_sel;
     mem_funct3_e mem_type;
+    alu_m_funct3_e mdu_op;
     imm_type_e imm_type;
     logic reg_write;
     logic mem_read;
@@ -148,7 +189,12 @@ package rv32i_pkg;
     logic csr_imm;
     logic is_ecall;
     logic is_mret;
+    logic is_sret;
+    logic is_sfence_vma;
+    logic is_fence_i;
     logic is_mtype;
+    logic is_amo;
+    amo_funct5_e amo_op;
   } ctrl_t;
 
   typedef struct packed {

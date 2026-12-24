@@ -17,7 +17,7 @@ PROG ?= $(SW_DIR)/c/hello.c
 CRT0 := $(SW_DIR)/common/crt0.s
 LD_SCRIPT := $(SW_DIR)/common/link.ld
 
-CFLAGS := -march=rv32i_zicsr -mabi=ilp32 -O1 -g \
+CFLAGS := -march=rv32ima_zicsr_zifencei -mabi=ilp32 -O1 -g \
 	-nostdlib -ffreestanding -Wall -Wextra \
 	-T $(LD_SCRIPT)
 

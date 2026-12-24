@@ -25,21 +25,32 @@ module cpu import rv32i_pkg::*; (
   logic stall_pc;
   logic stall_if_id;
   logic flush_if_id;
+  logic stall_id_ex;
   logic flush_id_ex;
+  logic stall_ex_mem;
+  logic flush_ex_mem;
+  logic flush_mem_wb;
   logic ex_pc_redirect;
   alu_forward_mux_e forward_a;
   alu_forward_mux_e forward_b;
 
   hazard_unit hazard_unit_i (
     .id_ex_mem_read (id_ex.ctrl_sig.mem_read),
+    .id_ex_is_amo (id_ex.ctrl_sig.is_amo),
     .id_ex_rd (id_ex.rd),
     .if_id_rs1 (if_id.instr[19:15]),
     .if_id_rs2 (if_id.instr[24:20]),
     .ex_pc_redirect (ex_pc_redirect),
+    .mdu_stall (id_ex.ctrl_sig.is_mtype && !mdu_done),
+    .amo_stall (amo_stall),
     .stall_pc (stall_pc),
     .stall_if_id (stall_if_id),
     .flush_if_id (flush_if_id),
-    .flush_id_ex (flush_id_ex)
+    .stall_id_ex (stall_id_ex),
+    .flush_id_ex (flush_id_ex),
+    .stall_ex_mem (stall_ex_mem),
+    .flush_ex_mem (flush_ex_mem),
+    .flush_mem_wb (flush_mem_wb)
   );
 
   forwarding_unit forwarding_unit_i (
@@ -76,9 +87,16 @@ module cpu import rv32i_pkg::*; (
   logic [31:0] rs2_data;
   logic [31:0] alu_in_a;
   logic [31:0] alu_in_b;
+  logic [31:0] comb_alu_result;
+  logic [31:0] mdu_alu_result;
   logic [31:0] alu_result;
   logic branch_taken;
   logic zero;
+
+  logic mdu_start;
+  logic mdu_stall;
+  logic hazard_mdu_stall;
+  logic mdu_done;
 
   logic [31:0] fwd_rs1;
   logic [31:0] fwd_rs2;
@@ -93,13 +111,39 @@ module cpu import rv32i_pkg::*; (
   logic [31:0] csr_rdata_ex;
   logic irq_pending;
   logic [31:0] mtvec_out;
+  logic [31:0] stvec_out;
   logic [31:0] mepc_out;
+  logic [31:0] sepc_out;
+  logic [31:0] satp_out;
+  logic [31:0] trap_target;
+  priv_e priv_mode_out;
+  logic mstatus_sum_out;
+  logic mstatus_mxr_out;
   ctrl_t ex_ctrl_gated;
+  logic [31:0] ecall_cause;
+
+  logic sret_taken_ex;
 
   // MEM / WB
   logic [31:0] lsu_rdata;
   logic [31:0] wb_data;
-  
+  logic [31:0] lsu_wdata;
+  logic [3:0] lsu_we;
+
+  logic res_valid;
+  logic [31:0] res_addr;
+  logic sc_hit;
+
+  amo_state_e amo_state;
+  logic [31:0] amo_old_val;
+  logic [31:0] amo_new_val;
+  logic is_amo_mem;
+  logic is_lr_mem;
+  logic is_sc_mem;
+  logic is_amo_rmw;
+  logic amo_stall;
+  logic [31:0] mem_wb_rdata;
+ 
   // Fetch stage
   assign imem_addr = pc;
   assign instr = imem_rdata;
@@ -118,11 +162,13 @@ module cpu import rv32i_pkg::*; (
       if_id <= '{pc: pc, pc_plus_4: pc_plus_4, instr: instr};
     end
   end
-  
+ 
   always_comb begin
     take_branch = id_ex.ctrl_sig.branch && branch_taken;
-    if (trap_taken_ex) pc_next = mtvec_out;
+    if (trap_taken_ex) pc_next = trap_target;
     else if (mret_taken_ex) pc_next = mepc_out;
+    else if (sret_taken_ex) pc_next = sepc_out;
+    else if (id_ex.ctrl_sig.is_fence_i) pc_next = id_ex.pc_plus_4;
     else if (id_ex.ctrl_sig.jalr) pc_next = {alu_result[31:1], 1'b0};
     else if (take_branch || id_ex.ctrl_sig.jump) pc_next = alu_result;
     else pc_next = pc_plus_4;
@@ -168,7 +214,7 @@ module cpu import rv32i_pkg::*; (
     if (!rst_n || flush_id_ex) begin
       id_ex <= '0;
     end
-    else if (!halt) begin
+    else if (!halt && !stall_id_ex) begin
       id_ex <= '{
         opcode: opcode,
         rd: rd,
@@ -227,11 +273,22 @@ module cpu import rv32i_pkg::*; (
  
   assign id_ex_valid = (id_ex.opcode != 7'd0);
   assign branch_or_jump_ex = take_branch || id_ex.ctrl_sig.jump || id_ex.ctrl_sig.jalr;
-  assign trap_taken_ex = !halt && (id_ex.ctrl_sig.is_ecall || irq_pending && id_ex_valid && !branch_or_jump_ex && !id_ex.ctrl_sig.is_mret);
+  assign trap_taken_ex = !halt && (id_ex.ctrl_sig.is_ecall ||
+    (irq_pending && id_ex_valid && !branch_or_jump_ex && !id_ex.ctrl_sig.is_mret && !id_ex.ctrl_sig.is_sret));
   assign mret_taken_ex = !halt && id_ex.ctrl_sig.is_mret && !id_ex.ctrl_sig.is_ecall;
-  assign ex_pc_redirect = branch_or_jump_ex || trap_taken_ex || mret_taken_ex;
+  assign sret_taken_ex = !halt && id_ex.ctrl_sig.is_sret && !id_ex.ctrl_sig.is_ecall;
+  assign ex_pc_redirect = branch_or_jump_ex || trap_taken_ex || mret_taken_ex || sret_taken_ex || id_ex.ctrl_sig.is_fence_i;
   assign csr_wdata_ex = id_ex.ctrl_sig.csr_imm ? {27'd0, id_ex.rs1} : fwd_rs1;
-  assign trap_cause_ex = id_ex.ctrl_sig.is_ecall ? 32'h0000_000B : (timer_irq ? 32'h8000_0007 : 32'h8000_0003);
+ 
+  always_comb begin
+    unique case (priv_mode_out)
+      PRIV_U: ecall_cause = 32'h0000_0008;
+      PRIV_S: ecall_cause = 32'h0000_0009;
+      default: ecall_cause = 32'h0000_000B;
+    endcase
+  end
+
+  assign trap_cause_ex = id_ex.ctrl_sig.is_ecall ? ecall_cause : (timer_irq ? 32'h8000_0007 : 32'h8000_0003);
 
   csr_file csr_file_i (
     .clk (clk),
@@ -247,18 +304,44 @@ module cpu import rv32i_pkg::*; (
     .trap_taken (trap_taken_ex),
     .trap_pc (id_ex.pc),
     .trap_cause (trap_cause_ex),
+    .trap_val (32'd0),
     .mret_taken (mret_taken_ex),
+    .sret_taken (sret_taken_ex),
     .irq_pending (irq_pending),
+    .trap_target (trap_target),
     .mtvec_out (mtvec_out),
-    .mepc_out (mepc_out)
+    .stvec_out (stvec_out),
+    .mepc_out (mepc_out),
+    .sepc_out (sepc_out),
+    .satp_out (satp_out),
+    .priv_mode_out (priv_mode_out),
+    .mstatus_sum_out (mstatus_sum_out),
+    .mstatus_mxr_out (mstatus_mxr_out)
   );
  
+  assign alu_result = id_ex.ctrl_sig.is_mtype ? mdu_alu_result :
+                      id_ex.ctrl_sig.is_amo ? fwd_rs1 : comb_alu_result;
+
   alu alu_i (
     .a (alu_in_a),
     .b (alu_in_b),
     .alu_op (id_ex.ctrl_sig.alu_op),
-    .result (alu_result),
+    .result (comb_alu_result),
     .zero (zero)
+  );
+ 
+  assign mdu_start = id_ex.ctrl_sig.is_mtype && !mdu_stall && !mdu_done;
+
+  mdu mdu_i (
+    .clk (clk),
+    .rst (rst_n),
+    .a (alu_in_a),
+    .b (alu_in_b),
+    .mdu_op (alu_m_funct3_e'(id_ex.ctrl_sig.mdu_op)),
+    .result (mdu_alu_result),
+    .start (mdu_start),
+    .stall (mdu_stall),
+    .done (mdu_done)
   );
 
   branch_unit branch_unit_i (
@@ -280,8 +363,8 @@ module cpu import rv32i_pkg::*; (
   end
 
   always_ff @(posedge clk or negedge rst_n) begin
-    if (!rst_n) ex_mem <= '0;
-    else if (!halt) begin
+    if (!rst_n || flush_ex_mem) ex_mem <= '0;
+    else if (!halt && !stall_ex_mem) begin
       ex_mem <= '{
         alu_result: alu_result,
         rs2_data: fwd_rs2,
@@ -294,8 +377,15 @@ module cpu import rv32i_pkg::*; (
   end
 
   // MEM stage
-  assign dmem_re = ex_mem.ctrl_sig.mem_read;
+  assign dmem_re = ex_mem.ctrl_sig.mem_read || is_lr_mem || (is_amo_rmw && amo_state == AMO_IDLE);
   assign dmem_addr = ex_mem.alu_result;
+
+  assign dmem_we = ((is_sc_mem && sc_hit) || (is_amo_rmw && amo_state == AMO_WRITE)) ? 4'b1111 : lsu_we;
+  assign dmem_wdata = is_sc_mem ? ex_mem.rs2_data : (is_amo_rmw && (amo_state == AMO_WRITE) ? amo_new_val : lsu_wdata);
+  assign mem_wb_rdata =
+    is_lr_mem ? dmem_rdata :
+    is_sc_mem ? (sc_hit ? 32'd0 : 32'd1) :
+    (is_amo_rmw && (amo_state == AMO_WRITE)) ? amo_old_val : lsu_rdata;
 
   lsu lsu_i (
     .addr (ex_mem.alu_result),
@@ -303,24 +393,84 @@ module cpu import rv32i_pkg::*; (
     .funct3 (ex_mem.ctrl_sig.mem_type),
     .mem_write (ex_mem.ctrl_sig.mem_write),
     .mem_rdata (dmem_rdata),
-    .mem_wdata (dmem_wdata),
-    .mem_byte_mask (dmem_we),
+    .mem_wdata (lsu_wdata),
+    .mem_byte_mask (lsu_we),
     .load_data (lsu_rdata)
   );
 
+  assign sc_hit = res_valid && (res_addr == ex_mem.alu_result);
+
   always_ff @(posedge clk or negedge rst_n) begin
-    if (!rst_n) mem_wb <= '0;
+    if (!rst_n) begin
+      res_valid <= 1'b0;
+      res_addr <= 32'd0;
+    end
+    else if ((ex_mem.ctrl_sig.is_amo && (ex_mem.ctrl_sig.amo_op != AMO_LR)) ||
+        ex_mem.ctrl_sig.mem_write && (ex_mem.alu_result[31:2] == res_addr[31:2]) ||
+        trap_taken_ex ||
+        mret_taken_ex ||
+        sret_taken_ex) begin
+      res_valid <= 1'b0;
+    end
+    else if (ex_mem.ctrl_sig.is_amo && (ex_mem.ctrl_sig.amo_op == AMO_LR)) begin
+      res_valid <= 1'b1;
+      res_addr <= ex_mem.alu_result;
+    end
+  end
+ 
+  assign is_amo_mem = ex_mem.ctrl_sig.is_amo;
+  assign is_lr_mem = is_amo_mem && (ex_mem.ctrl_sig.amo_op == AMO_LR);
+  assign is_sc_mem = is_amo_mem && (ex_mem.ctrl_sig.amo_op == AMO_SC);
+  assign is_amo_rmw = is_amo_mem && !is_lr_mem && !is_sc_mem;
+  assign amo_stall = is_amo_rmw && (amo_state == AMO_IDLE);
+
+  always_comb begin
+    unique case (ex_mem.ctrl_sig.amo_op)
+      AMO_SWAP: amo_new_val = ex_mem.rs2_data;
+      AMO_ADD: amo_new_val = amo_old_val + ex_mem.rs2_data;
+      AMO_XOR: amo_new_val = amo_old_val ^ ex_mem.rs2_data;
+      AMO_AND: amo_new_val = amo_old_val & ex_mem.rs2_data;
+      AMO_OR: amo_new_val = amo_old_val | ex_mem.rs2_data;
+      AMO_MIN: amo_new_val = ($signed(amo_old_val) < $signed(ex_mem.rs2_data)) ? amo_old_val : ex_mem.rs2_data;
+      AMO_MAX: amo_new_val = ($signed(amo_old_val) > $signed(ex_mem.rs2_data)) ? amo_old_val : ex_mem.rs2_data;
+      AMO_MINU: amo_new_val = (amo_old_val < ex_mem.rs2_data) ? amo_old_val : ex_mem.rs2_data;
+      AMO_MAXU: amo_new_val = (amo_old_val > ex_mem.rs2_data) ? amo_old_val : ex_mem.rs2_data;
+      default: amo_new_val = ex_mem.rs2_data;
+    endcase
+  end
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      amo_state <= AMO_IDLE;
+      amo_old_val <= 32'd0;
+    end else if (!halt) begin
+      if (is_amo_rmw && (amo_state == AMO_IDLE)) begin
+        amo_old_val <= dmem_rdata;
+        amo_state <= AMO_WRITE;
+      end
+      else if (amo_state == AMO_WRITE) begin
+        amo_state <= AMO_IDLE;
+      end
+    end
+  end
+
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n || flush_mem_wb) begin
+      mem_wb <= '0;
+    end
     else if (!halt) begin
       mem_wb <= '{
         pc_plus_4: ex_mem.pc_plus_4,
         alu_result: ex_mem.alu_result,
-        lsu_rdata: lsu_rdata,
+        lsu_rdata: mem_wb_rdata,
         rd: ex_mem.rd,
         csr_rdata: ex_mem.csr_rdata,
         ctrl_sig: ex_mem.ctrl_sig
       };
     end
   end
+ 
+
  
   // WB stage
   always_comb begin

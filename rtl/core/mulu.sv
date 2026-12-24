@@ -1,4 +1,4 @@
-module mulu import rv32i_pkg::* (
+module mulu import rv32i_pkg::*; (
   input logic clk,
   input logic rst,
   input logic [1:0] op,
@@ -17,8 +17,6 @@ module mulu import rv32i_pkg::* (
   logic active;
   assign stall = active;
 
-  wire [63:0] final_acc = (b[31] && !op[1] && op[0]) ? (acc - x) : acc;
-
   always_ff @(posedge clk or negedge rst) begin
     if (!rst) begin
       done   <= 1'b0;
@@ -35,21 +33,13 @@ module mulu import rv32i_pkg::* (
 
       if (start) begin
         acc    <= '0;
-        if (op[1] == op[0])
-          begin
-            x <= {32'b0, a};
-            y <= {32'b0, b};
-          end
-        else if (op[1] == 0 && op[0] == 1)
-          begin
-            x <= {{32{a[31]}}, a};
-            y <= {{32{b[31]}}, b};
-          end
-        else
-          begin
-            x <= {{32{a[31]}}, a};
-            y <= {32'b0, b};
-          end
+        if (op[1] == op[0]) begin // MUL (00), MULHU (11)
+          x <= {32'b0, a};
+          y <= {32'b0, b};
+        end else begin            // MULH (01), MULHSU (10)
+          x <= {{32{a[31]}}, a};
+          y <= {32'b0, b};
+        end
         i      <= '0;
         active <= 1;
         done   <= 0;
@@ -58,16 +48,15 @@ module mulu import rv32i_pkg::* (
           done   <= 1;
           active <= 1'b0;
           if (op == 2'b00)
-            begin
-              result <= final_acc[31:0];
-            end
+            result <= acc[31:0];
           else
-            begin
-              result <= final_acc[63:32];
-            end
+            result <= acc[63:32];
         end else begin
           if (y[0]) begin
-            acc <= acc + x;
+            if (i == 31 && op == 2'b01)
+              acc <= acc - x;
+            else
+              acc <= acc + x;
           end
           x <= x << 1;
           y <= y >> 1;

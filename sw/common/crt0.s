@@ -4,18 +4,6 @@
 _start:
   la sp, _stack_top
 
-  la t0, _data_load
-  la t1, _data_start
-  la t2, _data_end
-
-copy_data:
-  bge t1, t2, init_bss
-  lw t3, 0(t0)
-  sw t4, 0(t1)
-  addi t0, t0, 4
-  addi t1, t1, 4
-  j copy_data
-
 init_bss:
   la t0, _bss_start
   la t2, _bss_end

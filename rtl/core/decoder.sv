@@ -22,10 +22,15 @@ module decoder import rv32i_pkg::*; (
   logic halt;
   logic is_ecall;
   logic is_mret;
+  logic is_sret;
+  logic is_sfence_vma;
+  logic is_fence_i;
   logic csr_we;
+  csr_op_e csr_op;
   logic csr_imm;
   logic is_mtype;
-  csr_op_e csr_op;
+  logic is_amo;
+  amo_funct5_e amo_op;
  
   always_comb begin : alu_op_decode
     alu_op = ALU_ADD;
@@ -35,7 +40,12 @@ module decoder import rv32i_pkg::*; (
     csr_we = 1'b0;
     csr_imm = 1'b0;
     csr_op = CSR_NOP;
-    is_mtype = (funct7 == 7'b0000001);
+    is_mtype = (funct7 == 7'b0000001) && (opcode == OP_REG);
+    is_sret = 1'b0;
+    is_sfence_vma = 1'b0;
+    is_fence_i = 1'b0;
+    is_amo = (opcode == OP_AMO) && (funct3 == 3'b010);
+    amo_op = amo_funct5_e'(funct7[6:2]);
     case (opcode)
       OP_REG: begin
         unique case (funct3)
@@ -66,44 +76,53 @@ module decoder import rv32i_pkg::*; (
       OP_SYSTEM: begin
         csr_op = csr_op_e'(funct3[1:0]);
         if (funct3 == 3'b000) begin
-          unique case (funct12)
-            12'h000: begin
-              is_ecall = 1'b1;
-              halt = 1'b0;
-              is_mret = 1'b0;
-            end
-            12'h001: begin
-              is_ecall = 1'b0;
-              halt = 1'b1;
-              is_mret = 1'b0;
-            end
-            12'h302: begin
-              is_ecall = 1'b0;
-              halt = 1'b0;
-              is_mret = 1'b1;
-            end
-            default: ;
-          endcase
+          if (funct7 == 7'b0001001) is_sfence_vma = 1'b1;
+          else begin
+            unique case (funct12)
+              12'h000: begin
+                is_ecall = 1'b1;
+                halt = 1'b0;
+                is_mret = 1'b0;
+              end
+              12'h001: begin
+                is_ecall = 1'b0;
+                halt = 1'b1;
+                is_mret = 1'b0;
+              end
+              12'h302: begin
+                is_ecall = 1'b0;
+                halt = 1'b0;
+                is_mret = 1'b1;
+              end
+              12'h102: begin
+                is_sret = 1'b1;
+              end
+              default: ;
+            endcase
+          end
         end else begin
-          csr_imm = funct3[2];
-          csr_we = ((funct3[1:0] == 2'b01) || (rs1 != 5'd0));
+        csr_imm = funct3[2];
+        csr_we = ((funct3[1:0] == 2'b01) || (rs1 != 5'd0));
         end
       end
-      OP_STORE, OP_LOAD, OP_BRANCH, OP_JAL, OP_JALR, OP_AUIPC: alu_op = ALU_ADD;
+      OP_MISC_MEM: begin
+        if (funct3 == 3'b001) is_fence_i = 1'b1;
+      end
+      OP_STORE, OP_LOAD, OP_BRANCH, OP_JAL, OP_JALR, OP_AUIPC, OP_AMO: alu_op = ALU_ADD;
       OP_LUI: alu_op = ALU_PASS;
     endcase
   end
   
   always_comb begin : alu_src_a_decode
     case (opcode)
-      OP_REG, OP_IMM, OP_LOAD, OP_STORE, OP_JALR: alu_src_a = ALU_SRC_A_RS1;
+      OP_REG, OP_IMM, OP_LOAD, OP_STORE, OP_JALR, OP_AMO: alu_src_a = ALU_SRC_A_RS1;
       OP_BRANCH, OP_JAL, OP_AUIPC: alu_src_a = ALU_SRC_A_PC;
       OP_LUI, OP_SYSTEM: alu_src_a = ALU_SRC_A_ZERO;
       default: alu_src_a = ALU_SRC_A_ZERO;
     endcase
   end
 
-  always_comb begin : alu_src_b_decode 
+  always_comb begin : alu_src_b_decode
     case (opcode)
       OP_REG: alu_src_b = ALU_SRC_B_RS2;
       default: alu_src_b = ALU_SRC_B_IMM;
@@ -113,7 +132,7 @@ module decoder import rv32i_pkg::*; (
   always_comb begin : wb_sel_decode
     case (opcode)
       OP_REG, OP_IMM, OP_LUI, OP_AUIPC: wb_sel = WB_ALU;
-      OP_LOAD: wb_sel = WB_MEM;
+      OP_LOAD, OP_AMO: wb_sel = WB_MEM;
       OP_JAL, OP_JALR: wb_sel = WB_PC4;
       OP_SYSTEM: wb_sel = WB_CSR;
       default: wb_sel = WB_ALU;
@@ -143,7 +162,8 @@ module decoder import rv32i_pkg::*; (
       (opcode == OP_JALR) ||
       (opcode == OP_LUI) ||
       (opcode == OP_AUIPC) ||
-      ((opcode == OP_SYSTEM) && (funct3 != 3'b000));
+      ((opcode == OP_SYSTEM) && (funct3 != 3'b000)) ||
+      (opcode == OP_AMO);
     mem_read = (opcode == OP_LOAD);
     mem_write = (opcode == OP_STORE);
     branch = (opcode == OP_BRANCH);
@@ -157,6 +177,7 @@ module decoder import rv32i_pkg::*; (
     ctrl_sig.alu_src_b = alu_src_b;
     ctrl_sig.wb_sel = wb_sel;
     ctrl_sig.mem_type = mem_type;
+    ctrl_sig.mdu_op = alu_m_funct3_e'(funct3);
     ctrl_sig.imm_type = imm_type;
     ctrl_sig.reg_write = reg_write;
     ctrl_sig.mem_read = mem_read;
@@ -171,6 +192,11 @@ module decoder import rv32i_pkg::*; (
     ctrl_sig.csr_imm = csr_imm;
     ctrl_sig.csr_op = csr_op;
     ctrl_sig.is_mtype = is_mtype;
+    ctrl_sig.is_sret = is_sret;
+    ctrl_sig.is_sfence_vma = is_sfence_vma;
+    ctrl_sig.is_fence_i = is_fence_i;
+    ctrl_sig.is_amo = is_amo;
+    ctrl_sig.amo_op = amo_op;
   end
 endmodule
 

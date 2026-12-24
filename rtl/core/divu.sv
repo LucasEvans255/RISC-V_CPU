@@ -1,4 +1,4 @@
-module divu import rv32i_pkg::* (
+module divu import rv32i_pkg::*; (
   input logic clk,
   input logic rst,
   input logic start,
@@ -6,7 +6,6 @@ module divu import rv32i_pkg::* (
   input logic [31:0] a,
   input logic [31:0] b,
   output logic [31:0] result,
-  input logic start
   output logic stall,
   output logic done
 );
@@ -28,7 +27,7 @@ module divu import rv32i_pkg::* (
   logic zero_division;
   logic overflow;
 
-  assign  is_signed = ~op[0];
+  assign is_signed = ~op[0];
   assign is_rem = op[1];
 
   assign a_neg = is_signed && a[31];
