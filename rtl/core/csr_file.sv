@@ -112,10 +112,6 @@ module csr_file import rv32i_pkg::*; (
     mip[MIP_MSIP_BIT] = sw_irq;
   end
 
-  assign irq_pending = mstatus[MSTATUS_MIE_BIT] && |(mie & mip);
-  assign mtvec_out = {mtvec[31:2], 2'b00};
-  assign mepc_out = mepc;
-
   always_comb begin
     unique case (csr_addr)
       CSR_MSTATUS: csr_rdata = mstatus;
@@ -175,7 +171,7 @@ module csr_file import rv32i_pkg::*; (
       if (delegate_to_s) begin
         sepc <= {trap_pc[31:2], 2'b00};
         scause <= trap_cause;
-        stval <= 32'd0;
+        stval <= trap_val;
         mstatus[MSTATUS_SPIE_BIT] <= mstatus[MSTATUS_SIE_BIT];
         mstatus[MSTATUS_SIE_BIT] <= 1'b0;
         mstatus[MSTATUS_SPP_BIT] <= (priv_mode == PRIV_S);
@@ -183,7 +179,7 @@ module csr_file import rv32i_pkg::*; (
       end else begin
         mepc <= {trap_pc[31:2], 2'b00};
         mcause <= trap_cause;
-        mtval <= 32'd0;
+        mtval <= trap_val;
         mstatus[MSTATUS_MPIE_BIT] <= mstatus[MSTATUS_MIE_BIT];
         mstatus[MSTATUS_MIE_BIT] <= 1'b0;
         mstatus[MSTATUS_MPP_HI_BIT:MSTATUS_MPP_LO_BIT] <= priv_mode;

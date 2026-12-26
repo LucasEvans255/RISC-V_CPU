@@ -7,6 +7,8 @@ module hazard_unit (
   input logic ex_pc_redirect,
   input logic mdu_stall,
   input logic amo_stall,
+  input logic mmu_stall,
+  input logic d_fault,
 
   output logic stall_pc,
   output logic stall_if_id,
@@ -33,7 +35,18 @@ module hazard_unit (
     load_use_hazard = (id_ex_mem_read || id_ex_is_amo) &&
                       (id_ex_rd != 5'd0) &&
                       ((id_ex_rd == if_id_rs1) || (id_ex_rd == if_id_rs2));
-    if (mdu_stall) begin
+    if (d_fault) begin
+      flush_if_id = 1'b1;
+      flush_id_ex = 1'b1;
+      flush_ex_mem = 1'b1;
+    end
+    else if (mmu_stall) begin
+      stall_pc = 1'b1;
+      stall_if_id = 1'b1;
+      stall_id_ex = 1'b1;
+      stall_ex_mem = 1'b1;
+    end
+    else if (mdu_stall) begin
       stall_pc = 1'b1;
       stall_if_id = 1'b1;
       stall_id_ex = 1'b1;

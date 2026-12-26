@@ -171,8 +171,8 @@ package rv32i_pkg;
 
   typedef enum logic [1:0] {
     MMU_IDLE = 2'b00,
-    MMU_L1 = 2'b01,
-    MMU_L2 = 2'b10
+    MMU_L0 = 2'b01,
+    MMU_L1 = 2'b10
   } mmu_state_e;
 
   typedef struct packed {
