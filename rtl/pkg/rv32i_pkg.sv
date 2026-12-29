@@ -263,4 +263,15 @@ package rv32i_pkg;
     ALU_FORWARD_MUX_EX_MEM  = 2'b01
   } alu_forward_mux_e;
 
+  typedef enum logic [3:0] {
+    UART_16550_THR_RBR = 4'h0,
+    UART_16550_IER = 4'h1,
+    UART_16550_IIR_FIFO = 4'h2,
+    UART_16550_LCR = 4'h3,
+    UART_16550_MCR = 4'h4,
+    UART_16550_LSR = 4'h5,
+    UART_16550_MSR = 4'h6,
+    UART_16550_SCR = 4'h7
+  } uart_16550_register_e;
+
 endpackage

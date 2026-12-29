@@ -22,8 +22,8 @@ module soc_top import rv32i_pkg::*; #(
   logic [3:0] dmem_we;
   logic dmem_re;
   logic [31:0] dmem_rdata;
-
-  logic is_mmio;
+  
+  logic sel_tohost;
   logic [3:0] ram_we;
   logic ram_re;
 
@@ -33,16 +33,31 @@ module soc_top import rv32i_pkg::*; #(
   logic sw_irq;
   logic [63:0] mtime;
 
-  assign clint_sel = (dmem_addr[31:16] == 16'h0200);
- 
-  // h8000_0000 for mmio
-  assign is_mmio = dmem_addr[31:28] == 4'h8;
-  assign ram_we = is_mmio ? 4'b0000 : dmem_we;
-  assign ram_re = is_mmio ? 1'b0 : dmem_re;
+  logic uart_sel;
+  logic [31:0] uart_rdata;
 
-  assign mmio_valid = is_mmio & (|dmem_we);
+  logic ram_sel;
+  logic [31:0] ram_rdata;
+
+  assign clint_sel = (dmem_addr[31:16] == 16'h0200);
+  assign uart_sel = (dmem_addr[31:8] == 24'h1000_00);
+  assign ram_sel = (dmem_addr >= 32'h8000_0000);
+ 
+  assign tohost_sel = (dmem_addr == 32'h0000_1000);
+  assign mmio_valid = (|dmem_we) && tohost_sel;
+  assign ram_we = tohost_sel ? 4'b0000 : dmem_we;
+  assign ram_re = tohost_sel ? 1'b0 : dmem_re;
+
+  assign mmio_valid = tohost_sel & (|dmem_we);
   assign mmio_addr = dmem_addr;
   assign mmio_wdata = dmem_wdata;
+
+  always_comb begin
+    if (clint_sel) dmem_rdata = clint_rdata;
+    else if (uart_sel) dmem_rdata = uart_rdata;
+    else if (ram_sel) dmem_rdata = ram_rdata;
+    else dmem_rdata = 32'd0;
+  end
 
   cpu cpu_i(
     .clk (clk),
@@ -89,9 +104,9 @@ module soc_top import rv32i_pkg::*; #(
     .i_rdata (imem_rdata),
     .d_addr (dmem_addr),
     .d_wdata (dmem_wdata),
-    .d_we (dmem_we),
-    .d_re (dmem_re),
-    .d_rdata (dmem_rdata)
+    .d_we (ram_sel ? dmem_we : 4'b0000),
+    .d_re (ram_sel & dmem_re),
+    .d_rdata (ram_rdata)
   );
 
   clint_timer clint_timer_i (
@@ -105,6 +120,16 @@ module soc_top import rv32i_pkg::*; #(
     .timer_irq (timer_irq),
     .sw_irq (sw_irq),
     .mtime_out (mtime)
+  );
+
+  uart_16550 uart_i (
+    .clk (clk),
+    .rst_n (rst_n),
+    .addr_offset (dmem_addr[2:0]),
+    .wdata (dmem_wdata),
+    .we (uart_sel ? dmem_we : 4'b0000),
+    .re (uart_sel & dmem_re),
+    .rdata (uart_rdata)
   );
 
 endmodule

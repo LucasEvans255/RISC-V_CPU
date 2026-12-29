@@ -1,7 +1,9 @@
 module fw_tb import rv32i_pkg::*; ();
 
-    localparam int MEM_DEPTH = 32768;
+    // 32 MiB of 32-bit words (change to 33554432 only if RAM is byte-addressed)
+    localparam int MEM_DEPTH = 32 * 1024 * 1024 / 4; // 8,388,608 words = 32 MiB
     localparam string MEM_HEX = "build/prog.hex";
+    localparam logic [31:0] TOHOST_ADDR = 32'h0000_1000;
 
     logic            clk;
     logic            rst_n;
@@ -17,7 +19,7 @@ module fw_tb import rv32i_pkg::*; ();
 
     soc_top #(
       .MEM_DEPTH (MEM_DEPTH),
-      .MEM_FILE (MEM_HEX)
+      .MEM_FILE  (MEM_HEX)
     ) dut (
         .clk        (clk),
         .rst_n      (rst_n),
@@ -53,15 +55,9 @@ module fw_tb import rv32i_pkg::*; ();
 
         while (!halt && cycle_count < max_cycles) begin
             @(posedge clk);
-            if (mmio_valid) begin
-                if (mmio_addr == 32'h8000_0000) begin
-                    // Stream UART character live to terminal
-                    $write("%c", mmio_wdata[7:0]);
-                    $fflush();
-                end else if (mmio_addr == 32'h8000_0004) begin
-                    tohost_written = 1'b1;
-                    tohost_val     = mmio_wdata;
-                end
+            if (mmio_valid && mmio_addr == TOHOST_ADDR) begin
+                tohost_written = 1'b1;
+                tohost_val     = mmio_wdata;
             end
             #1;
             cycle_count++;

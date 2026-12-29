@@ -156,7 +156,7 @@ module csr_file import rv32i_pkg::*; (
       CSR_MARCHID: csr_rdata = marchid;
       CSR_MIMPID: csr_rdata = mimpid;
       CSR_MCOUNTEREN: csr_rdata = mcounteren;
-      CSR_SOUNTEREN: csr_rdata = scounteren;
+      CSR_SCOUNTEREN: csr_rdata = scounteren;
       default: csr_rdata = 32'd0;
     endcase
   end
