@@ -2,3 +2,4 @@ build/
 sw/freertos/FreeRTOS-Kernel
 sw/freertos/FreeRTOS-Kernel/*
 sw/linux/opensbi
+sw/linux/linux

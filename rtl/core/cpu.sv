@@ -13,7 +13,7 @@ module cpu import rv32i_pkg::*; (
  
   input logic timer_irq,
   input logic sw_irq,
-  input logic mtime,
+  input logic [63:0] mtime,
   output logic halt
 );
   // Latches

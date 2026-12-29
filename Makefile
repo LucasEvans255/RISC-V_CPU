@@ -64,8 +64,13 @@ VIRT_DTB := $(LINUX_DIR)/virt.dtb
 OPENSBI_BIN := $(OPENSBI_DIR)/build/platform/generic/firmware/fw_jump.bin
 FW_TEXT_START ?= 0x80000000
 FW_JUMP_ADDR ?= 0x80400000
+FW_JUMP_FDT_ADDR=0x83e00000
 
-.PHONY: all sw lint sim wave clean sim-sw run freertos dtb opensbi
+KERNEL_DIR := $(LINUX_DIR)/linux
+KERNEL_IMG := $(KERNEL_DIR)/arch/riscv/boot/Image
+COMBINED_BIN := $(BUILD_DIR)/combined.bin
+
+.PHONY: all sw lint sim wave clean sim-sw run freertos dtb opensbi linux
 
 all: sim
 
@@ -129,10 +134,32 @@ opensbi: $(BUILD_DIR) dtb
 		PLATFORM_RISCV_ISA=rv32ima_zicsr_zifencei \
 		FW_TEXT_START=$(FW_TEXT_START) \
 		FW_JUMP_ADDR=$(FW_JUMP_ADDR) \
+		FW_JUMP_FDT_ADDR=$(FW_JUMP_FDT_ADDR) \
 		FW_FDT_PATH=$(abspath $(VIRT_DTB)) \
 		-j$$(nproc)
 	$(PYTHON) scripts/bin2hex.py $(OPENSBI_BIN) $(BUILD_DIR)/prog.hex
-	$(VERILATOR) --binary --trace --trace-structs -Wall -Wno-fatal -j 0 \
+	$(VERILATOR) --binary --trace --trace-structs -Wall -Wno-fatal -j 1 \
+		-Mdir $(FW_OBJ_DIR) -I$(RTL_DIR)/pkg \
+		--top-module $(FW_TOP) $(RTL_SCRS) $(FW_TB_SCRS)
+	./$(FW_OBJ_DIR)/V$(FW_TOP) +MAX_CYCLES=$(MAX_CYCLES)
+
+linux: $(BUILD_DIR) dtb
+	@test -f $(KERNEL_IMG) || (echo "Missing $(KERNEL_IMG) — build the kernel first!" && exit 1)
+	$(MAKE) -C $(OPENSBI_DIR) \
+		CROSS_COMPILE=$(LINUX_CROSS) \
+		PLATFORM=generic \
+		PLATFORM_RISCV_XLEN=32 \
+		PLATFORM_RISCV_ISA=rv32ima_zicsr_zifencei \
+		FW_TEXT_START=$(FW_TEXT_START) \
+		FW_JUMP_ADDR=$(FW_JUMP_ADDR) \
+		FW_JUMP_FDT_ADDR=$(FW_JUMP_FDT_ADDR) \
+		FW_FDT_PATH=$(abspath $(VIRT_DTB)) \
+		-j$$(nproc)
+	dd if=/dev/zero of=$(COMBINED_BIN) bs=1M count=4 status=none
+	dd if=$(OPENSBI_BIN) of=$(COMBINED_BIN) conv=notrunc status=none
+	cat $(KERNEL_IMG) >> $(COMBINED_BIN)
+	$(PYTHON) scripts/bin2hex.py $(COMBINED_BIN) $(BUILD_DIR)/prog.hex
+	$(VERILATOR) --binary --trace --trace-structs -Wall -Wno-fatal -j 1 \
 		-Mdir $(FW_OBJ_DIR) -I$(RTL_DIR)/pkg \
 		--top-module $(FW_TOP) $(RTL_SCRS) $(FW_TB_SCRS)
 	./$(FW_OBJ_DIR)/V$(FW_TOP) +MAX_CYCLES=$(MAX_CYCLES)

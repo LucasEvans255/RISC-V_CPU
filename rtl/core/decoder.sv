@@ -36,6 +36,7 @@ module decoder import rv32i_pkg::*; (
   always_comb begin : alu_op_decode
     alu_op = ALU_ADD;
     is_ecall = 1'b0;
+    is_ebreak = 1'b0;
     halt = 1'b0;
     is_mret = 1'b0;
     csr_we = 1'b0;

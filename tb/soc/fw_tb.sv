@@ -1,7 +1,7 @@
 module fw_tb import rv32i_pkg::*; ();
 
     // 32 MiB of 32-bit words (change to 33554432 only if RAM is byte-addressed)
-    localparam int MEM_DEPTH = 32 * 1024 * 1024 / 4; // 8,388,608 words = 32 MiB
+    localparam int MEM_DEPTH = 64 * 1024 * 1024 / 4; // 8,388,608 words = 32 MiB
     localparam string MEM_HEX = "build/prog.hex";
     localparam logic [31:0] TOHOST_ADDR = 32'h0000_1000;
 
