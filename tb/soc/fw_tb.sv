@@ -63,7 +63,7 @@ module fw_tb import rv32i_pkg::*; ();
             cycle_count++;
         end
 
-        $display("\n--- [SoC Halted after %0d cycles] ---", cycle_count);
+        $display("\n--- [SoC Halted after %0d cycles] (PC = 0x%08h)---", cycle_count, dut.imem_addr);
 
         if (!halt) begin
             $display("TIMEOUT: Program did not halt within %0d cycles (PC = 0x%08h).", max_cycles, dut.imem_addr);

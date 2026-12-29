@@ -1,4 +1,5 @@
 RISCV_PREFIX ?= riscv64-unknown-elf-
+LINUX_CROSS ?= riscv64-linux-gnu-
 CC := $(RISCV_PREFIX)gcc
 OBJCOPY := $(RISCV_PREFIX)objcopy
 OBJDUMP := $(RISCV_PREFIX)objdump
@@ -56,7 +57,15 @@ FREERTOS_CFLAGS := $(CFLAGS) \
 	-I$(FREERTOS_PORT) \
 	-I$(FREERTOS_PORT)/chip_specific_extensions/RV32I_CLINT_no_extensions
 
-.PHONY: all sw lint sim wave clean sim-sw run freertos
+LINUX_DIR := $(SW_DIR)/linux
+OPENSBI_DIR := $(LINUX_DIR)/opensbi
+VIRT_DTS := $(LINUX_DIR)/virt.dts
+VIRT_DTB := $(LINUX_DIR)/virt.dtb
+OPENSBI_BIN := $(OPENSBI_DIR)/build/platform/generic/firmware/fw_jump.bin
+FW_TEXT_START ?= 0x80000000
+FW_JUMP_ADDR ?= 0x80400000
+
+.PHONY: all sw lint sim wave clean sim-sw run freertos dtb opensbi
 
 all: sim
 
@@ -104,6 +113,25 @@ freertos: $(BUILD_DIR)
 	$(OBJDUMP) -d -M numeric,no-aliases $(BUILD_DIR)/prog.elf > $(BUILD_DIR)/prog.dump
 	$(OBJCOPY) -O binary $(BUILD_DIR)/prog.elf $(BUILD_DIR)/prog.bin
 	$(PYTHON) scripts/bin2hex.py $(BUILD_DIR)/prog.bin $(BUILD_DIR)/prog.hex
+	$(VERILATOR) --binary --trace --trace-structs -Wall -Wno-fatal -j 0 \
+		-Mdir $(FW_OBJ_DIR) -I$(RTL_DIR)/pkg \
+		--top-module $(FW_TOP) $(RTL_SCRS) $(FW_TB_SCRS)
+	./$(FW_OBJ_DIR)/V$(FW_TOP) +MAX_CYCLES=$(MAX_CYCLES)
+
+dtb: $(VIRT_DTS)
+	dtc -I dts -O dtb -o $(VIRT_DTB) $(VIRT_DTS)
+
+opensbi: $(BUILD_DIR) dtb
+	$(MAKE) -C $(OPENSBI_DIR) \
+		CROSS_COMPILE=$(LINUX_CROSS) \
+		PLATFORM=generic \
+		PLATFORM_RISCV_XLEN=32 \
+		PLATFORM_RISCV_ISA=rv32ima_zicsr_zifencei \
+		FW_TEXT_START=$(FW_TEXT_START) \
+		FW_JUMP_ADDR=$(FW_JUMP_ADDR) \
+		FW_FDT_PATH=$(abspath $(VIRT_DTB)) \
+		-j$$(nproc)
+	$(PYTHON) scripts/bin2hex.py $(OPENSBI_BIN) $(BUILD_DIR)/prog.hex
 	$(VERILATOR) --binary --trace --trace-structs -Wall -Wno-fatal -j 0 \
 		-Mdir $(FW_OBJ_DIR) -I$(RTL_DIR)/pkg \
 		--top-module $(FW_TOP) $(RTL_SCRS) $(FW_TB_SCRS)

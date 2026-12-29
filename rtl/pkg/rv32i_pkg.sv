@@ -210,6 +210,7 @@ package rv32i_pkg;
     csr_op_e csr_op;
     logic csr_imm;
     logic is_ecall;
+    logic is_ebreak;
     logic is_mret;
     logic is_sret;
     logic is_sfence_vma;

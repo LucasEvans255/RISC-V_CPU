@@ -21,6 +21,7 @@ module decoder import rv32i_pkg::*; (
   logic jalr;
   logic halt;
   logic is_ecall;
+  logic is_ebreak;
   logic is_mret;
   logic is_sret;
   logic is_sfence_vma;
@@ -86,7 +87,8 @@ module decoder import rv32i_pkg::*; (
               end
               12'h001: begin
                 is_ecall = 1'b0;
-                halt = 1'b1;
+                is_ebreak = 1'b1;
+                halt = 1'b0;
                 is_mret = 1'b0;
               end
               12'h302: begin
@@ -187,6 +189,7 @@ module decoder import rv32i_pkg::*; (
     ctrl_sig.jalr = jalr;
     ctrl_sig.halt = halt;
     ctrl_sig.is_ecall = is_ecall;
+    ctrl_sig.is_ebreak = is_ebreak;
     ctrl_sig.is_mret = is_mret;
     ctrl_sig.csr_we = csr_we;
     ctrl_sig.csr_imm = csr_imm;

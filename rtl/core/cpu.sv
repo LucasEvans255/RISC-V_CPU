@@ -292,10 +292,10 @@ module cpu import rv32i_pkg::*; (
  
   assign id_ex_valid = (id_ex.opcode != 7'd0);
   assign branch_or_jump_ex = take_branch || id_ex.ctrl_sig.jump || id_ex.ctrl_sig.jalr;
-  assign trap_taken_ex = !halt && (page_fault || id_ex.ctrl_sig.is_ecall ||
+  assign trap_taken_ex = !halt && (page_fault || id_ex.ctrl_sig.is_ecall || id_ex.ctrl_sig.is_ebreak ||
     (irq_pending && id_ex_valid && !branch_or_jump_ex && !id_ex.ctrl_sig.is_mret && !id_ex.ctrl_sig.is_sret));
-  assign mret_taken_ex = !halt && id_ex.ctrl_sig.is_mret && !id_ex.ctrl_sig.is_ecall;
-  assign sret_taken_ex = !halt && id_ex.ctrl_sig.is_sret && !id_ex.ctrl_sig.is_ecall;
+  assign mret_taken_ex = !halt && id_ex.ctrl_sig.is_mret && !id_ex.ctrl_sig.is_ecall && !id_ex.ctrl_sig.is_ebreak;
+  assign sret_taken_ex = !halt && id_ex.ctrl_sig.is_sret && !id_ex.ctrl_sig.is_ecall && !id_ex.ctrl_sig.is_ebreak;
   assign ex_pc_redirect = branch_or_jump_ex || trap_taken_ex || mret_taken_ex || sret_taken_ex || id_ex.ctrl_sig.is_fence_i || id_ex.ctrl_sig.is_sfence_vma;
   assign csr_wdata_ex = id_ex.ctrl_sig.csr_imm ? {27'd0, id_ex.rs1} : fwd_rs1;
   assign page_fault = d_fault || if_fault;
@@ -312,11 +312,14 @@ module cpu import rv32i_pkg::*; (
     d_fault ? (d_is_store ? 32'd15 : 32'd13) :
     if_fault ? 32'd12 :
     id_ex.ctrl_sig.is_ecall ? ecall_cause :
+    id_ex.ctrl_sig.is_ebreak ? 32'd3 :
     (timer_irq ? 32'h8000_0007 : 32'h8000_0003);
 
   assign trap_val_ex =
     d_fault ? ex_mem.alu_result :
-    if_fault ? pc : 32'd0;
+    if_fault ? pc :
+    id_ex.ctrl_sig.is_ebreak ? id_ex.pc :
+    32'd0;
 
   csr_file csr_file_i (
     .clk (clk),
