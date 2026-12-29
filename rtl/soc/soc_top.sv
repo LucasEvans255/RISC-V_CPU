@@ -31,6 +31,7 @@ module soc_top import rv32i_pkg::*; #(
   logic [31:0] clint_rdata;
   logic timer_irq;
   logic sw_irq;
+  logic [63:0] mtime;
 
   assign clint_sel = (dmem_addr[31:16] == 16'h0200);
  
@@ -55,6 +56,7 @@ module soc_top import rv32i_pkg::*; #(
     .dmem_rdata (clint_sel ? clint_rdata : dmem_rdata),
     .timer_irq (timer_irq),
     .sw_irq (sw_irq),
+    .mtime (mtime),
     .halt (halt)
   );
 
@@ -101,7 +103,8 @@ module soc_top import rv32i_pkg::*; #(
     .re (clint_sel && dmem_re),
     .rdata (clint_rdata),
     .timer_irq (timer_irq),
-    .sw_irq (sw_irq)
+    .sw_irq (sw_irq),
+    .mtime_out (mtime)
   );
 
 endmodule

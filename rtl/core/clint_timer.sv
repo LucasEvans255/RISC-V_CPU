@@ -9,7 +9,8 @@ module clint_timer import rv32i_pkg::*; (
   output logic [31:0] rdata,
 
   output logic timer_irq,
-  output logic sw_irq
+  output logic sw_irq,
+  output logic mtime_out
 );
 
   logic [63:0] mtime;

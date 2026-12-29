@@ -123,7 +123,15 @@ package rv32i_pkg;
     CSR_SCAUSE = 12'h142,
     CSR_STVAL = 12'h143,
     CSR_SIP = 12'h144, // supervisor view of mip masked by mideleg
-    CSR_SATP = 12'h180
+    CSR_SATP = 12'h180,
+    CSR_TIME = 12'hC01,
+    CSR_TIMEH = 12'hC81,
+    CSR_MHARTID = 12'hF14, // Machine Hardware Thread ID - what thread is currently executing code
+    CSR_MVENDORID = 12'hF11, // vendor id, required for linux
+    CSR_MARCHID = 12'hF12,
+    CSR_MIMPID = 12'hF13, // implementation ID, also required for linux
+    CSR_MCOUNTEREN = 12'h306, // controls whether S-mode and U-mode programs can see S-mode perf numbers
+    CSR_SCOUNTEREN = 12'h106 // Same as above but only for S-mode affecting U-mode
   } csr_addr_e;
 
   typedef enum logic [1:0] {

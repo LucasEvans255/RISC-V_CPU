@@ -1,6 +1,7 @@
 module csr_file import rv32i_pkg::*; (
   input logic clk,
   input logic rst_n,
+  input logic [63:0] mtime_in,
 
   input logic [11:0] csr_addr,
   input logic [31:0] csr_wdata,
@@ -48,6 +49,13 @@ module csr_file import rv32i_pkg::*; (
   logic [31:0] scause;
   logic [31:0] stval;
   logic [31:0] satp;
+  logic [63:0] mtime;
+  logic [31:0] mhartid;
+  logic [31:0] mvendorid;
+  logic [31:0] marchid;
+  logic [31:0] mimpid;
+  logic [31:0] mcounteren;
+  logic [31:0] scounteren;
 
   logic [31:0] pending_irqs;
   logic [31:0] m_irqs;
@@ -112,6 +120,13 @@ module csr_file import rv32i_pkg::*; (
     mip[MIP_MSIP_BIT] = sw_irq;
   end
 
+  assign mtime = mtime_in;
+
+  assign mhartid = 32'd0;
+  assign mvendorid = 32'd0;
+  assign marchid = 32'd0;
+  assign mimpid = 32'd0;
+
   always_comb begin
     unique case (csr_addr)
       CSR_MSTATUS: csr_rdata = mstatus;
@@ -134,6 +149,14 @@ module csr_file import rv32i_pkg::*; (
       CSR_STVAL: csr_rdata = stval;
       CSR_SIP: csr_rdata = mip & mideleg;
       CSR_SATP: csr_rdata = satp;
+      CSR_TIME: csr_rdata = mtime[31:0];
+      CSR_TIMEH: csr_rdata = mtime[63:32];
+      CSR_MHARTID: csr_rdata = mhartid;
+      CSR_MVENDORID: csr_rdata = mvendorid;
+      CSR_MARCHID: csr_rdata = marchid;
+      CSR_MIMPID: csr_rdata = mimpid;
+      CSR_MCOUNTEREN: csr_rdata = mcounteren;
+      CSR_SOUNTEREN: csr_rdata = scounteren;
       default: csr_rdata = 32'd0;
     endcase
   end
@@ -232,6 +255,8 @@ module csr_file import rv32i_pkg::*; (
         CSR_MEDELEG: medeleg <= csr_next_val;
         CSR_MIDELEG: mideleg <= csr_next_val;
         CSR_SATP: satp <= csr_next_val;
+        CSR_MCOUNTEREN: mcounteren <= csr_next_val;
+        CSR_SCOUNTEREN: scounteren <= csr_next_val;
         default: ;
       endcase
     end

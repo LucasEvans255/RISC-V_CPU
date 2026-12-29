@@ -13,6 +13,7 @@ module cpu import rv32i_pkg::*; (
  
   input logic timer_irq,
   input logic sw_irq,
+  input logic mtime,
   output logic halt
 );
   // Latches
@@ -320,6 +321,7 @@ module cpu import rv32i_pkg::*; (
   csr_file csr_file_i (
     .clk (clk),
     .rst_n (rst_n),
+    .mtime_in (mtime),
     .csr_addr (id_ex.imm[11:0]),
     .csr_wdata (csr_wdata_ex),
     .csr_op (id_ex.ctrl_sig.csr_op),
