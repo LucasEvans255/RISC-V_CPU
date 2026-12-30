@@ -34,12 +34,22 @@ module uart_16550 import rv32i_pkg::*; (
     else begin
       // assume they tried to write the last byte
       // because fuck them if they didn't
+      // actually we cant do that because it fucks it
       if (|we) begin
         unique case (offset)
           UART_16550_THR_RBR: begin
             // if lcr[7] is set then offsets 0 and 1 are being used as baud
             // rate registers
-            if (!lcr[7]) $write("%c", wdata[7:0]);
+            if (!lcr[7]) begin
+              unique case (we)
+                4'b0001: $write("%c", wdata[7:0]);
+                4'b0010: $write("%c", wdata[15:8]);
+                4'b0100: $write("%c", wdata[23:16]);
+                4'b1000: $write("%c", wdata[31:24]);
+                default: $write("%c", wdata[7:0]);
+              endcase
+              $fflush();
+            end
           end
           UART_16550_IER: ier <= wdata[7:0];
           UART_16550_IIR_FIFO: ; // we dont do anything yet

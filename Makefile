@@ -95,7 +95,9 @@ sim-sw:
 	sw sim
 
 wave:
-	@if [ -f $(TB_DIR)/waves/default.gtkw ]; then \
+	@if [ -f $(BUILD_DIR)/wave.fst ]; then \
+		$(GTKWAVE) $(BUILD_DIR)/wave.fst $(shell [ -f $(TB_DIR)/waves/default.gtkw ] && echo $(TB_DIR)/waves/default.gtkw) & \
+	elif [ -f $(TB_DIR)/waves/default.gtkw ]; then \
 		$(GTKWAVE) $(BUILD_DIR)/wave.vcd $(TB_DIR)/waves/default.gtkw & \
 	else \
 		$(GTKWAVE) $(BUILD_DIR)/wave.vcd & \
@@ -143,6 +145,13 @@ opensbi: $(BUILD_DIR) dtb
 		--top-module $(FW_TOP) $(RTL_SCRS) $(FW_TB_SCRS)
 	./$(FW_OBJ_DIR)/V$(FW_TOP) +MAX_CYCLES=$(MAX_CYCLES)
 
+TRACE ?= 1
+ifeq ($(TRACE),1)
+  LINUX_TRACE_FLAGS := --trace-fst --trace-structs
+else
+  LINUX_TRACE_FLAGS :=
+endif
+
 linux: $(BUILD_DIR) dtb
 	@test -f $(KERNEL_IMG) || (echo "Missing $(KERNEL_IMG) — build the kernel first!" && exit 1)
 	$(MAKE) -C $(OPENSBI_DIR) \
@@ -159,7 +168,7 @@ linux: $(BUILD_DIR) dtb
 	dd if=$(OPENSBI_BIN) of=$(COMBINED_BIN) conv=notrunc status=none
 	cat $(KERNEL_IMG) >> $(COMBINED_BIN)
 	$(PYTHON) scripts/bin2hex.py $(COMBINED_BIN) $(BUILD_DIR)/prog.hex
-	$(VERILATOR) --binary --trace --trace-structs -Wall -Wno-fatal -j 1 \
+	$(VERILATOR) --binary $(LINUX_TRACE_FLAGS) -Wall -Wno-fatal -j 1 \
 		-Mdir $(FW_OBJ_DIR) -I$(RTL_DIR)/pkg \
 		--top-module $(FW_TOP) $(RTL_SCRS) $(FW_TB_SCRS)
 	./$(FW_OBJ_DIR)/V$(FW_TOP) +MAX_CYCLES=$(MAX_CYCLES)

@@ -67,6 +67,15 @@ module fw_tb import rv32i_pkg::*; ();
 
         if (!halt) begin
             $display("TIMEOUT: Program did not halt within %0d cycles (PC = 0x%08h).", max_cycles, dut.imem_addr);
+            $display("[END] cpu.pc=%h if_pa=%h id_ex.pc=%h ex_mem.pc=%h satp=%h mmu_stall=%b if_fault=%b d_fault=%b",
+            dut.cpu_i.pc,
+            dut.cpu_i.if_pa,
+            dut.cpu_i.id_ex.pc,
+            dut.cpu_i.ex_mem.pc,
+            dut.cpu_i.satp_out,
+            dut.cpu_i.mmu_stall,
+            dut.cpu_i.if_fault,
+            dut.cpu_i.d_fault);
             $fatal(1);
         end
 

@@ -12,7 +12,7 @@ module forwarding_unit import rv32i_pkg::*; (
   output alu_forward_mux_e forward_b
 );
 
-  always_ff begin
+  always_comb begin
     forward_a = ALU_FORWARD_MUX_ID_EX;
     forward_b = ALU_FORWARD_MUX_ID_EX;
 

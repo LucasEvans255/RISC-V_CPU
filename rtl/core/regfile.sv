@@ -11,9 +11,9 @@ module regfile (
 );
 
   logic [31:0] regs [1:31];
-  
+ 
   // Synchronous write
-  always_ff @(posedge clk) begin
+  always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       regs <= '{default: '0};
     end

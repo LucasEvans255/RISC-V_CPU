@@ -110,6 +110,7 @@ module cpu import rv32i_pkg::*; (
   logic trap_taken_ex;
   logic mret_taken_ex;
   logic sret_taken_ex;
+  logic [31:0] trap_pc;
   logic [31:0] trap_cause_ex;
   logic [31:0] trap_val_ex;
   logic [31:0] csr_wdata_ex;
@@ -162,7 +163,14 @@ module cpu import rv32i_pkg::*; (
 
   logic cpu_dmem_re;
   logic [3:0] cpu_dmem_we;
- 
+
+  // debugging bs
+  logic [31:0] cycle_cnt;
+  always_ff @(posedge clk or negedge rst_n) begin
+    if (!rst_n) cycle_cnt <= 0;
+    else cycle_cnt <= cycle_cnt + 1;
+  end
+
   // Fetch stage
   assign imem_addr = if_pa;
   assign instr = imem_rdata;
@@ -308,6 +316,11 @@ module cpu import rv32i_pkg::*; (
     endcase
   end
 
+  assign trap_pc =
+    d_fault ? ex_mem.pc :
+    if_fault ? pc :
+    id_ex.pc;
+
   assign trap_cause_ex =
     d_fault ? (d_is_store ? 32'd15 : 32'd13) :
     if_fault ? 32'd12 :
@@ -328,17 +341,17 @@ module cpu import rv32i_pkg::*; (
     .csr_addr (id_ex.imm[11:0]),
     .csr_wdata (csr_wdata_ex),
     .csr_op (id_ex.ctrl_sig.csr_op),
-    .csr_we (id_ex.ctrl_sig.csr_we && !trap_taken_ex && !halt),
+    .csr_we (id_ex.ctrl_sig.csr_we && !trap_taken_ex && !halt && !stall_id_ex),
     .csr_rdata (csr_rdata_ex),
     .timer_irq (timer_irq),
     .sw_irq (sw_irq),
     .ext_irq (1'b0),
     .trap_taken (trap_taken_ex),
-    .trap_pc (id_ex.pc),
+    .trap_pc (trap_pc),
     .trap_cause (trap_cause_ex),
     .trap_val (trap_val_ex),
-    .mret_taken (mret_taken_ex),
-    .sret_taken (sret_taken_ex),
+    .mret_taken (mret_taken_ex && !stall_id_ex),
+    .sret_taken (sret_taken_ex && !stall_id_ex),
     .irq_pending (irq_pending),
     .trap_target (trap_target),
     .mtvec_out (mtvec_out),
@@ -403,6 +416,7 @@ module cpu import rv32i_pkg::*; (
         pc_plus_4: id_ex.pc_plus_4,
         rd: id_ex.rd,
         csr_rdata: csr_rdata_ex,
+        pc: id_ex.pc,
         ctrl_sig: ex_ctrl_gated
       };
     end
@@ -432,7 +446,7 @@ module cpu import rv32i_pkg::*; (
     .priv_mode (priv_mode_out),
     .mstatus_sum (mstatus_sum_out),
     .mstatus_mxr (mstatus_mxr_out),
-    .tlb_flush (id_ex.ctrl_sig.is_sfence_vma),
+    .tlb_flush (id_ex.ctrl_sig.is_sfence_vma && !mmu_stall),
     .if_req (!halt),
     .if_va (pc),
     .if_pa (if_pa),
@@ -475,7 +489,7 @@ module cpu import rv32i_pkg::*; (
         sret_taken_ex) begin
       res_valid <= 1'b0;
     end
-    else if (ex_mem.ctrl_sig.is_amo && (ex_mem.ctrl_sig.amo_op == AMO_LR)) begin
+    else if (ex_mem.ctrl_sig.is_amo && (ex_mem.ctrl_sig.amo_op == AMO_LR) && !mmu_stall) begin
       res_valid <= 1'b1;
       res_addr <= ex_mem.alu_result;
     end
@@ -506,7 +520,7 @@ module cpu import rv32i_pkg::*; (
     if (!rst_n) begin
       amo_state <= AMO_IDLE;
       amo_old_val <= 32'd0;
-    end else if (!halt) begin
+    end else if (!halt && !mmu_stall) begin
       if (is_amo_rmw && (amo_state == AMO_IDLE)) begin
         amo_old_val <= dmem_rdata;
         amo_state <= AMO_WRITE;
@@ -521,7 +535,7 @@ module cpu import rv32i_pkg::*; (
     if (!rst_n || flush_mem_wb) begin
       mem_wb <= '0;
     end
-    else if (!halt) begin
+    else if (!halt && !stall_ex_mem) begin
       mem_wb <= '{
         pc_plus_4: ex_mem.pc_plus_4,
         alu_result: ex_mem.alu_result,

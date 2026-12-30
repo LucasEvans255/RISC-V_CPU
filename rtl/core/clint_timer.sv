@@ -10,10 +10,11 @@ module clint_timer import rv32i_pkg::*; (
 
   output logic timer_irq,
   output logic sw_irq,
-  output logic mtime_out
+  output logic [63:0] mtime_out
 );
 
   logic [63:0] mtime;
+  logic [6:0] cur_tick_progress;
   logic [63:0] mtimecmp;
   logic msip;
 
@@ -25,16 +26,24 @@ module clint_timer import rv32i_pkg::*; (
 
   assign timer_irq = (mtime >= mtimecmp);
   assign sw_irq = msip;
+  assign mtime_out = mtime;
 
   always_ff @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       mtime <= 64'd0;
+      cur_tick_progress <= 7'd0;
       mtimecmp <= 64'hFFFF_FFFF_FFFF_FFFF;
       msip <= 1'b0;
-    end 
+    end
     else begin
       if (!(|we && (addr_offset == MTIME_LO || addr_offset == MTIME_HI))) begin
-        mtime <= mtime + 64'd1;
+        if (cur_tick_progress == 7'd99) begin
+          cur_tick_progress <= 7'd0;
+          mtime <= mtime + 1;
+        end
+        else begin
+          cur_tick_progress <= cur_tick_progress + 1;
+        end
       end
 
       if (|we) begin

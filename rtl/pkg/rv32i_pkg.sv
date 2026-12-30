@@ -246,6 +246,7 @@ package rv32i_pkg;
     logic [31:0] pc_plus_4;
     logic [4:0] rd;
     logic [31:0] csr_rdata;
+    logic [31:0] pc;
     ctrl_t ctrl_sig;
   } ex_mem_latch;
 
